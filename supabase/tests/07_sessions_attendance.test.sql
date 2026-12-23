@@ -214,9 +214,9 @@ select throws_ok($$update public.sessions set content_word = E'벨\x07'
 select throws_ok($$update public.sessions set homework_reading = E'숙제\x1b'
                    where id = '30000000-0000-4000-8000-00000000a007'$$,
   '23514', null, '원장 aal2: homework_reading의 제어 문자(ESC)는 check 위반');
-select throws_ok($$update public.sessions set book_grammar = repeat('가', 501)
+select throws_ok($$update public.sessions set book_grammar = repeat('가', 2001)
                    where id = '30000000-0000-4000-8000-00000000a007'$$,
-  '23514', null, '원장 aal2: book_grammar 501자는 check 위반');
+  '23514', null, '원장 aal2: book_grammar 2001자는 check 위반');
 select throws_ok($$update public.sessions set parent_comment = repeat('가', 1001)
                    where id = '30000000-0000-4000-8000-00000000a007'$$,
   '23514', null, '원장 aal2: parent_comment 1001자는 check 위반');

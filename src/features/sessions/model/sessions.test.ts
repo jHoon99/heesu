@@ -118,11 +118,11 @@ describe("sessionFormSchema", () => {
     expect(
       sessionFormSchema.safeParse({
         ...base,
-        homework: { ...blank, reading: "a".repeat(501) },
+        homework: { ...blank, reading: "a".repeat(2001) },
       }).error?.issues[0],
     ).toMatchObject({
       path: ["homework", "reading"],
-      message: "한 칸은 500자까지 쓸 수 있어요.",
+      message: "한 칸은 2000자까지 쓸 수 있어요.",
     });
     expect(
       sessionFormSchema.safeParse({ ...base, parentComment: "a".repeat(1001) })

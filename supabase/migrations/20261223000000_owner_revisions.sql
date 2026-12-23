@@ -7,7 +7,7 @@
 -- 쓰기는 모두 원장(admins + aal2)만. service_role(Edge Function)은 이 테이블들을 쓰지 않으므로 권한을 주지 않는다.
 
 -- ─── 1. 수업 일지 ────────────────────────────────────────────────────
--- 교재·수업 내용·숙제를 단어/문법/독해 칸으로 나눈다(각 500자, 줄바꿈·탭 허용, 그 밖 제어 문자 금지).
+-- 교재·수업 내용·숙제를 단어/문법/독해 칸으로 나눈다(각 2000자, 줄바꿈·탭 허용, 그 밖 제어 문자 금지).
 do $$
 declare
   c text;
@@ -18,7 +18,7 @@ begin
     'homework_word', 'homework_grammar', 'homework_reading'] loop
     execute format(
       'alter table public.sessions add column %1$I text '
-      'check (%1$I is null or (char_length(%1$I) <= 500 and %1$I !~ ''[\x01-\x08\x0b\x0c\x0e-\x1f\x7f]''))', c);
+      'check (%1$I is null or (char_length(%1$I) <= 2000 and %1$I !~ ''[\x01-\x08\x0b\x0c\x0e-\x1f\x7f]''))', c);
   end loop;
 end;
 $$;
@@ -27,10 +27,10 @@ alter table public.sessions add column parent_comment text
   check (parent_comment is null
          or (char_length(parent_comment) <= 1000 and parent_comment !~ '[\x01-\x08\x0b\x0c\x0e-\x1f\x7f]'));
 
--- 기존 글은 문법 칸으로 옮긴다. 새 칸은 500자라 그보다 긴 글은 앞 500자만 남는다.
+-- 기존 글은 문법 칸으로 그대로 옮긴다(옛 한도 2000자 이하라 잘리지 않는다).
 update public.sessions
-   set content_grammar = left(summary, 500),
-       homework_grammar = left(homework, 500)
+   set content_grammar = summary,
+       homework_grammar = homework
  where summary is not null or homework is not null;
 
 alter table public.sessions

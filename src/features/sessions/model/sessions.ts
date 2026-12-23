@@ -136,7 +136,7 @@ function longText(max: number, tooLong: string) {
     .transform((v) => (v === "" ? null : v));
 }
 
-const cell = () => longText(500, "한 칸은 500자까지 쓸 수 있어요.");
+const cell = () => longText(2000, "한 칸은 2000자까지 쓸 수 있어요.");
 const trioSchema = () =>
   z.object({ word: cell(), grammar: cell(), reading: cell() });
 
