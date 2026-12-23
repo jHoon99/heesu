@@ -4,7 +4,6 @@ import { Button, Card } from "@/design-system";
 import { useSignOut } from "@/core/auth";
 import { classifyError } from "@/core/supabase/error";
 import { ChangePasswordCard } from "@/features/auth";
-import { PointHistoryList } from "@/features/points";
 import { useMyProfile } from "@/features/student-shell";
 import { InstallGuideCard } from "../components/InstallGuideCard";
 
@@ -34,28 +33,23 @@ export function MyInfoScreen() {
       ) : profile === undefined || profile === null ? (
         <p className="text-body text-text-muted">불러오는 중이에요.</p>
       ) : (
-        <>
-          <Card>
-            <div className="flex flex-col gap-2">
-              <p className="text-h2 text-text">{profile.name}</p>
-              <p className="text-body text-text-muted">
-                {profile.grade} · 아이디 {profile.loginId}
-              </p>
-              {profile.classes.length === 0 ? (
-                <p className="text-body text-text-muted">배정된 반 없음</p>
-              ) : (
-                <ul className="flex flex-col gap-1 text-body text-text">
-                  {profile.classes.map((c) => (
-                    <li key={c.id}>{c.name}</li>
-                  ))}
-                </ul>
-              )}
-            </div>
-          </Card>
-          <Card title="포인트 내역">
-            <PointHistoryList studentId={profile.id} />
-          </Card>
-        </>
+        <Card>
+          <div className="flex flex-col gap-2">
+            <p className="text-h2 text-text">{profile.name}</p>
+            <p className="text-body text-text-muted">
+              {profile.grade} · 아이디 {profile.loginId}
+            </p>
+            {profile.classes.length === 0 ? (
+              <p className="text-body text-text-muted">배정된 반 없음</p>
+            ) : (
+              <ul className="flex flex-col gap-1 text-body text-text">
+                {profile.classes.map((c) => (
+                  <li key={c.id}>{c.name}</li>
+                ))}
+              </ul>
+            )}
+          </div>
+        </Card>
       )}
       <ChangePasswordCard />
       <InstallGuideCard />

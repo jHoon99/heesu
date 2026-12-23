@@ -14,11 +14,6 @@ vi.mock("@/features/auth", () => ({
     </section>
   ),
 }));
-vi.mock("@/features/points", () => ({
-  PointHistoryList: ({ studentId }: { studentId: string }) => (
-    <div>내역 {studentId}</div>
-  ),
-}));
 vi.mock("../components/InstallGuideCard", () => ({
   InstallGuideCard: () => <div>설치 안내</div>,
 }));
@@ -60,11 +55,9 @@ describe("MyInfoScreen", () => {
     expect(screen.getByText("배정된 반 없음")).toBeInTheDocument();
   });
 
-  it("renders the points history for the student inside the points card", () => {
+  it("does not show points to the student", () => {
     render(<MyInfoScreen />);
-    const title = screen.getByText("포인트 내역");
-    const card = title.parentElement!.parentElement!.parentElement!;
-    expect(card).toContainElement(screen.getByText("내역 st1"));
+    expect(screen.queryByText("포인트 내역")).not.toBeInTheDocument();
   });
 
   it("signs out on click", async () => {
