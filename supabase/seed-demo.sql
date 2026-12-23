@@ -317,7 +317,7 @@ insert into public.site_content (key, value) values
      {"name": "중등 기초반 (예시)", "grades": "(예시) 중1·중2", "schedule": "(예시) 월·수·금 17:00–19:00", "capacity": 8},
      {"name": "고등 독해반 (예시)", "grades": "(예시) 고1·고2", "schedule": "(예시) 화·목 19:00–21:00, 일 14:00–16:00", "capacity": 8}
    ]'),
-  ('tuition', '{"monthly": "(예시) 중등 월 25만 원, 고등 월 30만 원", "textbook": "(예시) 교재비 별도", "note": "(예시) 원장이 실제 수강료로 바꿔요."}'),
+  ('tuition', '{"middle": "(예시) 월 25만 원", "high": "(예시) 월 30만 원", "note": "(예시) 원장이 실제 수강료로 바꿔요."}'),
   ('contact', '{"phone": "063-000-0000", "address": "(예시) 전북 전주시 OO구 OO로 00"}'),
   ('legal', '{"academy_name": "(예시) 학원 이름", "registration_no": "(예시) 제0000-00호", "subjects": "(예시) 영어", "tuition_notice": "(예시) 원장이 실제 교습비 게시 문구로 바꿔요."}'),
   ('points_goal', '30')
