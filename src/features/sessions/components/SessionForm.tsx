@@ -6,14 +6,23 @@ import { useForm, useWatch } from "react-hook-form";
 import { Button, Input, Select } from "@/design-system";
 import type { ClassSummary } from "@/features/classes";
 import {
-  nextScheduleDate,
+  PART_LABELS,
+  PARTS,
   sessionFormSchema,
   type SessionFormInput,
   type SessionFormOutput,
 } from "../model/sessions";
+import { usePreviousBook } from "../state/useSessions";
 
 type FormValues = SessionFormInput & { classId: string };
 const CLASS_REQUIRED = "반을 골라 주세요.";
+const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
+
+const COLUMNS = [
+  { key: "book", label: "교재" },
+  { key: "content", label: "수업 내용" },
+  { key: "homework", label: "숙제" },
+] as const;
 
 export function SessionForm({
   mode,
@@ -40,31 +49,29 @@ export function SessionForm({
     handleSubmit,
     setValue,
     control,
-    formState: { errors },
+    formState: { errors, dirtyFields },
   } = useForm<SessionFormInput, unknown, SessionFormOutput>({
     resolver: zodResolver(sessionFormSchema),
     mode: "onSubmit",
     defaultValues: initialFields,
   });
-  const [dueTouched, setDueTouched] = useState(false);
   const date = useWatch({ control, name: "date" });
   const className = classes.find((c) => c.id === initialClassId)?.name ?? "";
 
-  // 새 수업은 사용자가 마감 칸을 직접 바꾸기 전까지 다음 수업일을 따라가요.
+  // 새 수업은 교재 칸을 직접 고치기 전까지 같은 반 직전 수업의 교재를 따라가요.
+  const previous = usePreviousBook(
+    mode === "new" && classId !== "" ? classId : null,
+    mode === "new" && DATE_RE.test(date) ? date : null,
+  );
+  const bookTouched = dirtyFields.book !== undefined;
   useEffect(() => {
-    if (mode !== "new" || dueTouched) return;
-    const schedule = classes.find((c) => c.id === classId)?.schedule ?? [];
-    const next = /^\d{4}-\d{2}-\d{2}$/.test(date)
-      ? nextScheduleDate(schedule, date)
-      : null;
-    setValue("homeworkDue", next ?? "");
-  }, [mode, classId, date, classes, dueTouched, setValue]);
+    if (mode !== "new" || bookTouched || previous.data === undefined) return;
+    for (const p of PARTS) setValue(`book.${p}`, previous.data?.[p] ?? "");
+  }, [mode, bookTouched, previous.data, setValue]);
 
-  const dueField = register("homeworkDue", {
-    onChange: () => {
-      setDueTouched(true);
-    },
-  });
+  const cellError = COLUMNS.flatMap((c) =>
+    PARTS.map((p) => errors[c.key]?.[p]?.message),
+  ).find((m) => m !== undefined);
 
   return (
     <form
@@ -84,55 +91,95 @@ export function SessionForm({
       }}
       className="flex flex-col gap-5"
     >
-      {mode === "new" ? (
-        <Select
+      <div className="grid gap-4 sm:grid-cols-[1fr_200px]">
+        {mode === "new" ? (
+          <Select
+            size="md"
+            label="반"
+            required
+            placeholder="반"
+            options={classes.map((c) => ({ value: c.id, label: c.name }))}
+            value={classId}
+            onChange={(e) => {
+              setClassId(e.target.value);
+              setClassError(undefined);
+            }}
+            error={classError}
+          />
+        ) : (
+          <div className="flex flex-col gap-1.5">
+            <span className="text-label text-text">반</span>
+            <p className="flex h-10 items-center text-body text-text">
+              {className}
+            </p>
+          </div>
+        )}
+        <Input
           size="md"
-          label="반"
+          label="날짜"
+          type="date"
           required
-          placeholder="반을 골라 주세요"
-          options={classes.map((c) => ({ value: c.id, label: c.name }))}
-          value={classId}
-          onChange={(e) => {
-            setClassId(e.target.value);
-            setClassError(undefined);
-          }}
-          error={classError}
+          error={errors.date?.message ?? dateError}
+          {...register("date")}
         />
-      ) : (
-        <div className="flex flex-col gap-1.5">
-          <span className="text-label text-text">반</span>
-          <p className="text-body text-text">{className}</p>
-        </div>
-      )}
+      </div>
+
+      <div className="overflow-x-auto">
+        <table className="w-full min-w-[640px] table-fixed border-collapse text-table">
+          <thead>
+            <tr className="h-9 text-left text-caption text-text-muted">
+              <th scope="col" className="w-24 font-medium" />
+              <th scope="col" className="w-1/4 px-1 font-medium">
+                교재
+              </th>
+              <th scope="col" className="px-1 font-medium">
+                수업 내용
+              </th>
+              <th scope="col" className="px-1 font-medium">
+                숙제
+              </th>
+            </tr>
+          </thead>
+          <tbody>
+            {PARTS.map((p) => (
+              <tr key={p} className="align-top">
+                <th
+                  scope="row"
+                  className="pt-3 text-left text-label font-semibold text-text"
+                >
+                  {PART_LABELS[p]}
+                </th>
+                {COLUMNS.map((c) => (
+                  <td key={c.key} className="p-1">
+                    <Input
+                      size="md"
+                      multiline={c.key !== "book"}
+                      aria-label={`${PART_LABELS[p]} ${c.label}`}
+                      aria-invalid={
+                        errors[c.key]?.[p] !== undefined ? true : undefined
+                      }
+                      className={c.key !== "book" ? "min-h-20 py-2" : undefined}
+                      {...register(`${c.key}.${p}`)}
+                    />
+                  </td>
+                ))}
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+      {cellError ? (
+        <p role="alert" className="text-caption text-danger-700">
+          {cellError}
+        </p>
+      ) : null}
+
       <Input
         size="md"
-        label="수업 날짜"
-        type="date"
-        required
-        error={errors.date?.message ?? dateError}
-        {...register("date")}
-      />
-      <Input
-        size="md"
-        label="수업 내용"
+        label="학부모 코멘트"
         multiline
-        error={errors.summary?.message}
-        {...register("summary")}
-      />
-      <Input
-        size="md"
-        label="숙제 내용"
-        multiline
-        error={errors.homework?.message}
-        {...register("homework")}
-      />
-      <Input
-        size="md"
-        label="숙제 마감"
-        type="date"
-        hint="비워 두면 마감 없이 저장해요."
-        error={errors.homeworkDue?.message}
-        {...dueField}
+        error={errors.parentComment?.message}
+        {...register("parentComment")}
       />
       <div className="flex gap-2">
         <Button type="submit" size="md" disabled={busy}>

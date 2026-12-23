@@ -3,8 +3,12 @@ import { CONTROL_CHAR_MESSAGE } from "@/core/text";
 import {
   dayLabelOf,
   formatShortDate,
+  hasText,
   isoDayOf,
+  monthRange,
   nextScheduleDate,
+  parseMonth,
+  parseSessionRow,
   sessionFormSchema,
   toLocalDateKey,
 } from "./sessions";
@@ -64,31 +68,29 @@ describe("date helpers", () => {
   });
 });
 
-const base = { date: "2026-11-02", summary: "", homework: "", homeworkDue: "" };
+const blank = { word: "", grammar: "", reading: "" };
+const none = { word: null, grammar: null, reading: null };
+const base = {
+  date: "2026-11-02",
+  book: blank,
+  content: blank,
+  homework: blank,
+  parentComment: "",
+};
 
 describe("sessionFormSchema", () => {
-  it("rejects a due date before the session date", () => {
-    const r = sessionFormSchema.safeParse({
-      ...base,
-      homeworkDue: "2026-11-01",
-    });
-    expect(r.error?.issues[0]).toMatchObject({
-      path: ["homeworkDue"],
-      message: "숙제 마감일은 수업 날짜와 같거나 그 뒤로 골라 주세요.",
-    });
-  });
-  it("accepts a due date equal to the session date", () => {
-    expect(
-      sessionFormSchema.safeParse({ ...base, homeworkDue: "2026-11-02" })
-        .success,
-    ).toBe(true);
-  });
   it("turns empty values into null", () => {
-    expect(sessionFormSchema.parse({ ...base, summary: "  " })).toEqual({
+    expect(
+      sessionFormSchema.parse({
+        ...base,
+        content: { ...blank, grammar: "  " },
+      }),
+    ).toEqual({
       date: "2026-11-02",
-      summary: null,
-      homework: null,
-      homeworkDue: null,
+      book: none,
+      content: none,
+      homework: none,
+      parentComment: null,
     });
   });
   it("requires a date", () => {
@@ -97,23 +99,78 @@ describe("sessionFormSchema", () => {
   });
   it("allows newlines in text", () => {
     expect(
-      sessionFormSchema.parse({ ...base, summary: "줄1\n줄2" }).summary,
+      sessionFormSchema.parse({
+        ...base,
+        homework: { ...blank, grammar: "줄1\n줄2" },
+      }).homework.grammar,
     ).toBe("줄1\n줄2");
   });
   it("rejects control characters", () => {
-    const r = sessionFormSchema.safeParse({ ...base, summary: "a\u0007" });
+    const r = sessionFormSchema.safeParse({
+      ...base,
+      book: { ...blank, word: "a\u0007" },
+    });
     expect(r.error?.issues.map((i) => i.message)).toEqual([
       CONTROL_CHAR_MESSAGE,
     ]);
   });
   it("limits lengths", () => {
     expect(
-      sessionFormSchema.safeParse({ ...base, homework: "a".repeat(1001) }).error
-        ?.issues[0]?.message,
-    ).toBe("숙제 내용은 1000자까지 쓸 수 있어요.");
+      sessionFormSchema.safeParse({
+        ...base,
+        homework: { ...blank, reading: "a".repeat(501) },
+      }).error?.issues[0],
+    ).toMatchObject({
+      path: ["homework", "reading"],
+      message: "한 칸은 500자까지 쓸 수 있어요.",
+    });
     expect(
-      sessionFormSchema.safeParse({ ...base, summary: "a".repeat(2001) }).error
-        ?.issues[0]?.message,
-    ).toBe("수업 내용은 2000자까지 쓸 수 있어요.");
+      sessionFormSchema.safeParse({ ...base, parentComment: "a".repeat(1001) })
+        .error?.issues[0]?.message,
+    ).toBe("학부모 코멘트는 1000자까지 쓸 수 있어요.");
+  });
+});
+
+describe("month helpers", () => {
+  it("falls back to this month for a missing or broken value", () => {
+    expect(parseMonth("2026-11", "2026-12-23")).toBe("2026-11");
+    expect(parseMonth(null, "2026-12-23")).toBe("2026-12");
+    expect(parseMonth("2026-13", "2026-12-23")).toBe("2026-12");
+  });
+  it("gives the first day and the next month's first day", () => {
+    expect(monthRange("2026-11")).toEqual({
+      from: "2026-11-01",
+      to: "2026-12-01",
+    });
+    expect(monthRange("2026-12")).toEqual({
+      from: "2026-12-01",
+      to: "2027-01-01",
+    });
+  });
+});
+
+describe("parseSessionRow", () => {
+  it("groups the nine columns into book, content and homework", () => {
+    expect(
+      parseSessionRow({
+        id: "s1",
+        class_id: "c1",
+        date: "2026-12-03",
+        book_word: "단어장",
+        content_grammar: "시제",
+        homework_reading: "지문 3",
+        parent_comment: "코멘트",
+      }),
+    ).toEqual({
+      id: "s1",
+      classId: "c1",
+      date: "2026-12-03",
+      book: { word: "단어장", grammar: null, reading: null },
+      content: { word: null, grammar: "시제", reading: null },
+      homework: { word: null, grammar: null, reading: "지문 3" },
+      parentComment: "코멘트",
+    });
+    expect(hasText({ word: " ", grammar: null, reading: null })).toBe(false);
+    expect(hasText({ word: null, grammar: null, reading: "x" })).toBe(true);
   });
 });

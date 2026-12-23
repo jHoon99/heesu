@@ -118,20 +118,19 @@ select v.class_id::uuid, s.id, now() - interval '35 days'
 -- ─── 5. 지난 4주 수업 ────────────────────────────────────────────────
 -- 서울 오늘-28 ~ 오늘-1의 시간표 요일마다 하나(요일마다 정확히 4번 → 반마다 12개).
 -- 오늘 수업은 넣지 않아요(오늘 화면에서 "수업 시작"을 눌러 볼 수 있게).
--- 숙제 마감 = 그다음 수업일(수업 다음 날부터 7일 안의 첫 시간표 요일). 내용·숙제는 반 안의 수업 순서로 돌려 써요.
-insert into public.sessions (class_id, date, summary, homework, homework_due)
-select c.id, d.day,
+-- 내용·숙제는 반 안의 수업 순서로 돌려 써요.
+insert into public.sessions (class_id, date, book_word, book_grammar, book_reading,
+                             content_grammar, homework_word, homework_grammar, parent_comment)
+select c.id, d.day, '(예시) 단어장', '(예시) 문법 교재', '(예시) 독해 교재',
        (array['(예시) 현재완료 문장 만들기', '(예시) 관계대명사 who·which 연습', '(예시) 독해 지문 요약하기',
               '(예시) 수동태 바꿔 쓰기', '(예시) to부정사와 동명사 구별하기', '(예시) 단어 시험과 오답 정리'])
          [((row_number() over (partition by c.id order by d.day) - 1) % 6 + 1)::int],
-       (array['(예시) 교과서 3과 단어 20개 외우기', '(예시) 문법 문제집 12~13쪽 풀기',
+       '(예시) 교과서 3과 단어 20개 외우기',
+       (array['(예시) 문법 문제집 12~13쪽 풀기', '(예시) 필기 개념 암기',
               '(예시) 지문 한 개 읽고 세 줄 요약 쓰기', '(예시) 수동태 문장 10개 바꿔 쓰기',
-              '(예시) 워크북 5과 풀기', '(예시) 틀린 단어 3번씩 쓰기'])
+              '(예시) 워크북 5과 풀기', '(예시) 틀린 문제 고쳐 오기'])
          [((row_number() over (partition by c.id order by d.day) - 1) % 6 + 1)::int],
-       (select min(d.day + i)
-          from generate_series(1, 7) as i
-         where extract(isodow from d.day + i)::int in
-               (select (e ->> 'day')::int from jsonb_array_elements(c.schedule) as e))
+       '(예시) 이번 주도 잘 따라왔어요.'
   from public.classes c
  cross join (select (now() at time zone 'Asia/Seoul')::date - i as day from generate_series(1, 28) as i) as d
  where c.id::text like 'de000002-%'
@@ -141,7 +140,7 @@ select c.id, d.day,
 -- 학생·수업 순번(k = 반 안의 학생 순서(아이디순), n = 그 학생의 수업 순서)으로 정해지는 패턴(seed.sql과 같다).
 -- 반마다 가장 최근 수업은 전원 출석·숙제 미판정(none). demo_haneul은 그 숙제를 2시간 전에 냈고,
 -- 바로 앞 수업 숙제는 미완료(목록 위에 남는 숙제 시연용).
--- 출결·숙제를 넣으면 트리거가 자동 포인트(출석·숙제 완료 +1)를 만들어요.
+-- 출결·과제 등급을 넣으면 트리거가 자동 포인트(출석 + 과제 수행 A·B → +1)를 만들어요.
 insert into public.attendance (session_id, student_id, status)
 select session_id, student_id,
        (case
@@ -172,6 +171,22 @@ select session_id, student_id,
           from public.sessions se
           join public.class_members m on m.class_id = se.class_id
           join public.students st on st.id = m.student_id
+         where se.class_id::text like 'de000002-%') as marks;
+
+-- 과제 수행 등급: 예전 숙제 완료(done) 자리는 A, 미완료는 C, 미입력은 비워요. 단어·문법 결과도 같이 넣어요.
+insert into public.homework_grades (session_id, student_id, word, word_attempt, grammar, reading,
+                                    homework_grade, homework_text, attitude_grade, attitude_text)
+select session_id, student_id,
+       (case when hw = 'missing' then 'fail' else 'pass' end)::public.word_result,
+       case when hw = 'missing' then null else 1 end,
+       (case hw when 'done' then 'o' when 'missing' then 'x' else 'tri' end)::public.homework_mark,
+       'o'::public.homework_mark,
+       (case hw when 'done' then 'A' when 'missing' then 'C' end)::public.grade_letter,
+       case hw when 'done' then '(예시) 꼼꼼히 해 왔어요.' when 'missing' then '(예시) 절반만 해 왔어요.' end,
+       'A'::public.grade_letter, '(예시) 집중/학습태도 좋았습니다.'
+  from (select h.session_id, h.student_id, h.status::text as hw
+          from public.homework_checks h
+          join public.sessions se on se.id = h.session_id
          where se.class_id::text like 'de000002-%') as marks;
 
 -- ─── 7. 수동 포인트 ──────────────────────────────────────────────────

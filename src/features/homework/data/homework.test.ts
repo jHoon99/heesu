@@ -20,7 +20,7 @@ function mockTables(results: Record<string, unknown[]>) {
     const builder: Record<string, unknown> = {};
     for (const method of [
       "select",
-      "not",
+      "or",
       "lte",
       "order",
       "limit",
@@ -42,8 +42,9 @@ const row = (id: string, date: string) => ({
   id,
   class_id: "c1",
   date,
-  homework: "숙제",
-  homework_due: null,
+  homework_word: "숙제",
+  homework_grammar: null,
+  homework_reading: null,
   classes: { name: "A반" },
 });
 
@@ -52,22 +53,28 @@ describe("listMyHomework", () => {
     from.mockReset();
   });
 
-  it("fetches an old missing session outside the first page", async () => {
+  it("asks only for sessions that have any of the three homework cells", async () => {
     const calls = mockTables({
-      sessions: [
-        { data: [row("s1", "2026-11-04")], error: null },
-        { data: [row("old", "2026-08-01")], error: null },
-      ],
+      sessions: [{ data: [row("s1", "2026-11-04")], error: null }],
       homework_checks: [
         {
-          data: [{ session_id: "old", status: "missing", submitted_at: null }],
+          data: [{ session_id: "s1", submitted_at: "2026-11-04T06:30:00Z" }],
           error: null,
         },
       ],
     });
     const out = await listMyHomework("st1", "2026-11-05");
-    expect(calls.find((c) => c.method === "in")?.args).toEqual(["id", ["old"]]);
-    expect(out.map((i) => i.sessionId)).toEqual(["old", "s1"]);
+    expect(calls.find((c) => c.method === "or")?.args[0]).toBe(
+      "homework_word.not.is.null,homework_grammar.not.is.null,homework_reading.not.is.null",
+    );
+    expect(from).toHaveBeenCalledTimes(3);
+    expect(out).toMatchObject([
+      {
+        sessionId: "s1",
+        homework: { word: "숙제", grammar: null, reading: null },
+        submittedAt: "2026-11-04T06:30:00Z",
+      },
+    ]);
   });
 
   it("reads own class_members and hides homework from before the join", async () => {
@@ -92,20 +99,6 @@ describe("listMyHomework", () => {
       "st1",
     ]);
     expect(out.map((i) => i.sessionId)).toEqual(["s1"]);
-  });
-
-  it("makes only three queries when every missing session is loaded", async () => {
-    mockTables({
-      sessions: [{ data: [row("s1", "2026-11-04")], error: null }],
-      homework_checks: [
-        {
-          data: [{ session_id: "s1", status: "missing", submitted_at: null }],
-          error: null,
-        },
-      ],
-    });
-    await listMyHomework("st1", "2026-11-05");
-    expect(from).toHaveBeenCalledTimes(3);
   });
 });
 

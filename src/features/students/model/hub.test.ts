@@ -3,9 +3,10 @@ import { hubHeading, parseHubTab } from "./hub";
 
 describe("parseHubTab", () => {
   it("keeps known tabs and falls back to info", () => {
-    expect(parseHubTab("clinic")).toBe("clinic");
+    expect(parseHubTab("tests")).toBe("tests");
+    expect(parseHubTab("clinic")).toBe("info");
     expect(parseHubTab(null)).toBe("info");
-    expect(parseHubTab("CLINIC")).toBe("info");
+    expect(parseHubTab("TESTS")).toBe("info");
   });
 });
 

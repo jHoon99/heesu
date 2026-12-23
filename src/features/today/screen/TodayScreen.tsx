@@ -13,12 +13,7 @@ import {
   type ClassSummary,
 } from "@/features/classes";
 import { useNewConsultationCount } from "@/features/consultations";
-import {
-  isoDayOf,
-  nextScheduleDate,
-  toLocalDateKey,
-  useStartSession,
-} from "@/features/sessions";
+import { isoDayOf, toLocalDateKey, useStartSession } from "@/features/sessions";
 import { useUnansweredQuestionCount } from "@/features/questions";
 import { formatTodayHeading, todaysClasses } from "../model/today";
 
@@ -68,11 +63,7 @@ export function TodayScreen() {
     if (busy.current) return;
     busy.current = true;
     try {
-      await start.mutateAsync({
-        classId: cls.id,
-        date: today,
-        homeworkDue: nextScheduleDate(cls.schedule, today),
-      });
+      await start.mutateAsync({ classId: cls.id, date: today });
       router.push(attendancePath(cls.id));
     } catch (e) {
       toast.show({ tone: "danger", message: saveErrorMessage(e) });

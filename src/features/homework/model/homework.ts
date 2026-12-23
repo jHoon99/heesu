@@ -1,13 +1,12 @@
-import type { Homework } from "@/design-system";
+import { hasText, type Trio } from "@/features/sessions";
 
 export type HomeworkItem = {
   sessionId: string;
   classId: string;
   className: string;
   date: string;
-  homework: string;
-  due: string | null;
-  status: Homework;
+  /** 단어·문법·독해 숙제 */
+  homework: Trio;
   submittedAt: string | null;
 };
 
@@ -15,31 +14,26 @@ export type HomeworkSessionRow = {
   id: string;
   class_id: string;
   date: string;
-  homework: string | null;
-  homework_due: string | null;
+  homework_word: string | null;
+  homework_grammar: string | null;
+  homework_reading: string | null;
   classes: { name: string } | null;
 };
 
 export type HomeworkCheckRow = {
   session_id: string;
-  status: Homework;
   submitted_at: string | null;
 };
 
 export const HOMEWORK_SESSION_LIMIT = 40;
 
-const byClassName = (a: HomeworkItem, b: HomeworkItem) =>
-  a.className.localeCompare(b.className, "ko");
-
-/** 미완료는 오래된 날짜 먼저, 나머지는 최신 날짜 먼저, 같은 날은 반 이름순. */
+/** 최신 날짜 먼저, 같은 날은 반 이름순. */
 export function sortHomework(items: HomeworkItem[]): HomeworkItem[] {
-  const missing = items
-    .filter((i) => i.status === "missing")
-    .sort((a, b) => a.date.localeCompare(b.date) || byClassName(a, b));
-  const rest = items
-    .filter((i) => i.status !== "missing")
-    .sort((a, b) => b.date.localeCompare(a.date) || byClassName(a, b));
-  return [...missing, ...rest];
+  return [...items].sort(
+    (a, b) =>
+      b.date.localeCompare(a.date) ||
+      a.className.localeCompare(b.className, "ko"),
+  );
 }
 
 export function buildHomeworkItems(
@@ -52,8 +46,12 @@ export function buildHomeworkItems(
   const seen = new Set<string>();
   const items: HomeworkItem[] = [];
   for (const s of sessions) {
-    const homework = s.homework?.trim();
-    if (!homework || s.date > today || s.classes === null) continue;
+    const homework: Trio = {
+      word: s.homework_word,
+      grammar: s.homework_grammar,
+      reading: s.homework_reading,
+    };
+    if (!hasText(homework) || s.date > today || s.classes === null) continue;
     if (seen.has(s.id)) continue;
     const check = checkBySession.get(s.id);
     // 반에 배정되기 전 수업의 숙제는 기록이 없으면 보이지 않아요.
@@ -66,40 +64,24 @@ export function buildHomeworkItems(
       className: s.classes.name,
       date: s.date,
       homework,
-      due: s.homework_due,
-      status: check?.status ?? "none",
       submittedAt: check?.submitted_at ?? null,
     });
   }
   return sortHomework(items);
 }
 
-/** 반마다 가장 최근 숙제 1개와 모든 미완료. */
+/** 반마다 가장 최근 숙제 1개. */
 export function pickTodayHomework(items: HomeworkItem[]): HomeworkItem[] {
   const latest = new Map<string, HomeworkItem>();
   for (const i of items) {
     const cur = latest.get(i.classId);
     if (!cur || i.date > cur.date) latest.set(i.classId, i);
   }
-  const picked = new Map<string, HomeworkItem>();
-  for (const i of latest.values()) picked.set(i.sessionId, i);
-  for (const i of items) if (i.status === "missing") picked.set(i.sessionId, i);
-  return sortHomework([...picked.values()]);
+  return sortHomework([...latest.values()]);
 }
 
 export function canSubmit(item: HomeworkItem): boolean {
-  return item.status !== "done" && item.submittedAt === null;
-}
-
-export function homeworkProgress(items: HomeworkItem[]): {
-  finished: number;
-  total: number;
-} {
-  return {
-    finished: items.filter((i) => i.status === "done" || i.submittedAt !== null)
-      .length,
-    total: items.length,
-  };
+  return item.submittedAt === null;
 }
 
 const submittedFormat = new Intl.DateTimeFormat("en-GB", {

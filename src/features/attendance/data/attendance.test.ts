@@ -1,12 +1,14 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { supabase } from "@/core/supabase/client";
 import { SaveNotAppliedError } from "@/core/supabase/saveNotApplied";
+import { EMPTY_GRADES } from "../model/grid";
 import {
-  getBoard,
+  deletePhrase,
   getDayProgress,
+  getGrid,
   listStudentRecords,
+  saveGrades,
   setAttendance,
-  setHomework,
 } from "./attendance";
 
 vi.mock("@/core/supabase/client", () => ({ supabase: { from: vi.fn() } }));
@@ -28,6 +30,10 @@ function mockTables(results: Record<string, unknown>) {
       "order",
       "limit",
       "upsert",
+      "delete",
+      "gte",
+      "lt",
+      "maybeSingle",
     ]) {
       builder[method] = (...args: unknown[]) => {
         calls.push({ table, method, args });
@@ -42,7 +48,9 @@ function mockTables(results: Record<string, unknown>) {
   return calls;
 }
 
-describe("setAttendance / setHomework", () => {
+const writes = (calls: Call[]) => calls.filter((c) => c.method !== "from");
+
+describe("setAttendance / saveGrades", () => {
   beforeEach(() => {
     from.mockReset();
   });
@@ -52,7 +60,7 @@ describe("setAttendance / setHomework", () => {
       attendance: { data: [{ session_id: "s1" }], error: null },
     });
     await setAttendance("s1", "u1", "late");
-    expect(calls.filter((c) => c.method !== "from")).toEqual([
+    expect(writes(calls)).toEqual([
       {
         table: "attendance",
         method: "upsert",
@@ -65,116 +73,155 @@ describe("setAttendance / setHomework", () => {
     ]);
   });
 
-  it("never sends submitted_at when saving homework", async () => {
+  it("saves the whole grade row, dropping what the DB would refuse", async () => {
     const calls = mockTables({
-      homework_checks: { data: [{ session_id: "s1" }], error: null },
+      homework_grades: { data: [{ session_id: "s1" }], error: null },
     });
-    await setHomework("s1", "u1", "done");
-    expect(calls.find((c) => c.method === "upsert")?.args).toEqual([
-      { session_id: "s1", student_id: "u1", status: "done" },
-      { onConflict: "session_id,student_id" },
-    ]);
+    await saveGrades("s1", "u1", {
+      ...EMPTY_GRADES,
+      word: "pass",
+      grammar: "tri",
+      // 등급 없이 남은 설명과 미통과의 차수는 보내지 않아요.
+      homeworkText: "남은 글",
+      attitudeGrade: "A",
+      attitudeText: "집중 좋았습니다.",
+    });
+    expect(writes(calls)[0]).toEqual({
+      table: "homework_grades",
+      method: "upsert",
+      args: [
+        {
+          session_id: "s1",
+          student_id: "u1",
+          word: "pass",
+          word_attempt: 1,
+          grammar: "tri",
+          reading: null,
+          exam: null,
+          homework_grade: null,
+          homework_text: null,
+          attitude_grade: "A",
+          attitude_text: "집중 좋았습니다.",
+        },
+        { onConflict: "session_id,student_id" },
+      ],
+    });
   });
 
   it("throws SaveNotAppliedError on 0 rows", async () => {
-    mockTables({ homework_checks: { data: [], error: null } });
-    await expect(setHomework("s1", "u1", "done")).rejects.toBeInstanceOf(
+    mockTables({
+      attendance: { data: [], error: null },
+      homework_grades: { data: [], error: null },
+      grade_phrases: { data: [], error: null },
+    });
+    await expect(setAttendance("s1", "u1", "late")).rejects.toBeInstanceOf(
+      SaveNotAppliedError,
+    );
+    await expect(saveGrades("s1", "u1", EMPTY_GRADES)).rejects.toBeInstanceOf(
+      SaveNotAppliedError,
+    );
+    await expect(deletePhrase("p1")).rejects.toBeInstanceOf(
       SaveNotAppliedError,
     );
   });
 
   it("throws the supabase error", async () => {
-    const err = { code: "P0001", message: "반 학생이 아니에요." };
-    mockTables({ attendance: { data: null, error: err } });
-    await expect(setAttendance("s1", "u1", "present")).rejects.toBe(err);
+    const error = { code: "42501" };
+    mockTables({ homework_grades: { data: null, error } });
+    await expect(saveGrades("s1", "u1", EMPTY_GRADES)).rejects.toBe(error);
   });
 });
 
-describe("getBoard", () => {
+describe("getGrid", () => {
   beforeEach(() => {
     from.mockReset();
   });
 
-  it("skips attendance and homework requests when there are no sessions", async () => {
-    const calls = mockTables({
-      sessions: { data: [], error: null },
-      class_roster: {
-        data: [
-          { student_id: "u1", name: "김하늘", grade: "중1", status: "active" },
-        ],
-        error: null,
-      },
-    });
-    const board = await getBoard("c1");
-    expect(board).toEqual({
-      sessions: [],
-      students: [{ id: "u1", name: "김하늘", grade: "중1" }],
-      records: {},
-    });
-    const tables = new Set(calls.map((c) => c.table));
-    expect(tables.has("attendance")).toBe(false);
-    expect(tables.has("homework_checks")).toBe(false);
+  it("returns null when the session is gone", async () => {
+    const calls = mockTables({ sessions: { data: null, error: null } });
+    await expect(getGrid("s1")).resolves.toBeNull();
+    expect(calls.filter((c) => c.method === "from")).toHaveLength(1);
   });
 
-  it("loads the recent sessions and their rows", async () => {
-    const calls = mockTables({
+  it("builds one row per active member, by name, with defaults for missing rows", async () => {
+    mockTables({
       sessions: {
-        data: [
-          { id: "s2", class_id: "c1", date: "2026-11-05" },
-          { id: "s1", class_id: "c1", date: "2026-11-03" },
-        ],
+        data: {
+          id: "s1",
+          class_id: "c1",
+          date: "2026-12-23",
+          homework_word: "day 1-3",
+          parent_comment: "코멘트",
+          classes: { name: "중등 A" },
+        },
         error: null,
       },
       class_roster: {
         data: [
-          { student_id: "u1", name: "김하늘", grade: "중1", status: "active" },
+          { student_id: "b", name: "나", grade: "중2", status: "active" },
+          { student_id: "a", name: "가", grade: "중1", status: "active" },
+          { student_id: "p", name: "다", grade: "중1", status: "paused" },
         ],
         error: null,
       },
       attendance: {
-        data: [{ session_id: "s1", student_id: "u1", status: "present" }],
+        data: [{ session_id: "s1", student_id: "a", status: "late" }],
         error: null,
       },
-      homework_checks: {
+      homework_grades: {
         data: [
           {
-            session_id: "s2",
-            student_id: "u1",
-            status: "missing",
-            submitted_at: "2026-11-05T06:30:00Z",
+            session_id: "s1",
+            student_id: "a",
+            word: "pass",
+            word_attempt: 2,
+            grammar: "o",
+            reading: null,
+            exam: null,
+            homework_grade: "B",
+            homework_text: "어순체화 암기",
+            attitude_grade: null,
+            attitude_text: null,
           },
         ],
         error: null,
       },
-    });
-    const board = await getBoard("c1");
-    expect(board.sessions.map((s) => s.id)).toEqual(["s1", "s2"]);
-    expect(board.records).toEqual({
-      u1: {
-        s1: { att: "present" },
-        s2: { hw: "missing", submittedAt: "2026-11-05T06:30:00Z" },
+      lesson_notes: { data: [{ student_id: "b", note: "메모" }], error: null },
+      homework_checks: {
+        data: [{ student_id: "a", submitted_at: "2026-12-23T06:30:00Z" }],
+        error: null,
       },
     });
-    expect(calls).toContainEqual({
-      table: "homework_checks",
-      method: "select",
-      args: ["session_id, student_id, status, submitted_at"],
-    });
-    expect(calls).toContainEqual({
-      table: "sessions",
-      method: "order",
-      args: ["date", { ascending: false }],
-    });
-    expect(calls).toContainEqual({
-      table: "sessions",
-      method: "limit",
-      args: [8],
-    });
-    expect(calls).toContainEqual({
-      table: "attendance",
-      method: "in",
-      args: ["session_id", ["s2", "s1"]],
-    });
+    const grid = await getGrid("s1");
+    expect(grid?.className).toBe("중등 A");
+    expect(grid?.session.homework.word).toBe("day 1-3");
+    expect(grid?.rows).toEqual([
+      {
+        studentId: "a",
+        name: "가",
+        grade: "중1",
+        att: "late",
+        grades: {
+          ...EMPTY_GRADES,
+          word: "pass",
+          wordAttempt: 2,
+          grammar: "o",
+          homeworkGrade: "B",
+          homeworkText: "어순체화 암기",
+        },
+        note: null,
+        submittedAt: "2026-12-23T06:30:00Z",
+      },
+      {
+        studentId: "b",
+        name: "나",
+        grade: "중2",
+        att: "none",
+        grades: EMPTY_GRADES,
+        note: "메모",
+        submittedAt: null,
+      },
+    ]);
   });
 });
 
@@ -246,111 +293,87 @@ describe("listStudentRecords", () => {
 
   it("returns [] without querying sessions when the student has no class", async () => {
     const calls = mockTables({ class_members: { data: [], error: null } });
-    expect(await listStudentRecords("u1")).toEqual([]);
-    expect(new Set(calls.map((c) => c.table)).has("sessions")).toBe(false);
+    await expect(listStudentRecords("u1", "2026-12")).resolves.toEqual([]);
+    expect(calls.some((c) => c.table === "sessions")).toBe(false);
   });
 
-  it("returns [] when the classes have no sessions yet", async () => {
+  it("lists that month's sessions with the student's attendance and grades", async () => {
     const calls = mockTables({
       class_members: {
-        data: [{ class_id: "c1", classes: { name: "중등 기초반" } }],
-        error: null,
-      },
-      sessions: { data: [], error: null },
-    });
-    expect(await listStudentRecords("u1")).toEqual([]);
-    expect(new Set(calls.map((c) => c.table)).has("attendance")).toBe(false);
-  });
-
-  it("takes the 8 most recent sessions across classes, newest first, with statuses and defaults", async () => {
-    const calls = mockTables({
-      class_members: {
-        data: [
-          { class_id: "c1", classes: { name: "중등 기초반" } },
-          { class_id: "c2", classes: { name: "중등 심화반" } },
-        ],
+        data: [{ class_id: "c1", classes: { name: "중등 A" } }],
         error: null,
       },
       sessions: {
         data: [
-          { id: "s3", class_id: "c2", date: "2026-11-05" },
-          { id: "s2", class_id: "c1", date: "2026-11-04" },
-          { id: "s1", class_id: "c1", date: "2026-11-02" },
+          { id: "s2", class_id: "c1", date: "2026-12-23" },
+          { id: "s1", class_id: "c1", date: "2026-12-21" },
         ],
         error: null,
       },
       attendance: {
-        data: [{ session_id: "s2", student_id: "u1", status: "late" }],
+        data: [{ session_id: "s2", student_id: "u1", status: "present" }],
         error: null,
       },
-      homework_checks: {
+      homework_grades: {
         data: [
           {
             session_id: "s2",
             student_id: "u1",
-            status: "done",
-            submitted_at: "2026-11-04T06:30:00Z",
+            word: "fail",
+            word_attempt: null,
+            grammar: "x",
+            reading: null,
+            exam: null,
+            homework_grade: "C",
+            homework_text: null,
+            attitude_grade: null,
+            attitude_text: null,
           },
         ],
         error: null,
       },
-    });
-    expect(await listStudentRecords("u1")).toEqual([
-      {
-        sessionId: "s3",
-        date: "2026-11-05",
-        className: "중등 심화반",
-        att: "none",
-        hw: "none",
-        submittedAt: null,
+      homework_checks: {
+        data: [{ session_id: "s1", submitted_at: "2026-12-21T06:00:00Z" }],
+        error: null,
       },
+    });
+    const rows = await listStudentRecords("u1", "2026-12");
+    expect(
+      calls.filter((c) => c.table === "sessions" && c.method !== "from"),
+    ).toEqual(
+      expect.arrayContaining([
+        { table: "sessions", method: "gte", args: ["date", "2026-12-01"] },
+        { table: "sessions", method: "lt", args: ["date", "2027-01-01"] },
+      ]),
+    );
+    expect(rows).toEqual([
       {
         sessionId: "s2",
-        date: "2026-11-04",
-        className: "중등 기초반",
-        att: "late",
-        hw: "done",
-        submittedAt: "2026-11-04T06:30:00Z",
+        date: "2026-12-23",
+        className: "중등 A",
+        att: "present",
+        grades: {
+          ...EMPTY_GRADES,
+          word: "fail",
+          grammar: "x",
+          homeworkGrade: "C",
+        },
+        submittedAt: null,
       },
       {
         sessionId: "s1",
-        date: "2026-11-02",
-        className: "중등 기초반",
+        date: "2026-12-21",
+        className: "중등 A",
         att: "none",
-        hw: "none",
-        submittedAt: null,
+        grades: EMPTY_GRADES,
+        submittedAt: "2026-12-21T06:00:00Z",
       },
     ]);
-    expect(calls).toContainEqual({
-      table: "sessions",
-      method: "in",
-      args: ["class_id", ["c1", "c2"]],
-    });
-    expect(calls).toContainEqual({
-      table: "sessions",
-      method: "order",
-      args: ["date", { ascending: false }],
-    });
-    expect(calls).toContainEqual({
-      table: "sessions",
-      method: "limit",
-      args: [8],
-    });
-    expect(calls).toContainEqual({
-      table: "attendance",
-      method: "eq",
-      args: ["student_id", "u1"],
-    });
-    expect(calls).toContainEqual({
-      table: "attendance",
-      method: "in",
-      args: ["session_id", ["s3", "s2", "s1"]],
-    });
   });
 
   it("throws the supabase error from any step", async () => {
-    const err = { code: "42501", message: "denied" };
-    mockTables({ class_members: { data: null, error: err } });
-    await expect(listStudentRecords("u1")).rejects.toBe(err);
+    const error = { code: "42501" };
+    mockTables({ class_members: { data: null, error } });
+    await expect(listStudentRecords("u1", "2026-12")).rejects.toBe(error);
   });
 });

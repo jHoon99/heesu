@@ -4,7 +4,7 @@
 begin;
 set local client_min_messages = warning;
 create extension if not exists pgtap with schema extensions;
-select plan(83);
+select plan(80);
 
 delete from public.sessions;
 delete from public.class_members;
@@ -59,49 +59,33 @@ select table_privs_are('public', 'clinic_board', 'authenticated', ARRAY['SELECT'
 set local role authenticated;
 set local request.jwt.claims = '{"sub":"00000000-0000-4000-8000-00000000a019","role":"authenticated","aal":"aal2"}';
 
-select lives_ok($$insert into public.lesson_notes (session_id, student_id, note, needs_word_retest)
-  values ('30000000-0000-4000-8000-00000000a019', '10000000-0000-4000-8000-00000000c019', '(가짜) 단어 약함', true)$$,
-  '원장: 단어 재시험 체크한 메모 insert');
-select is((select count(*)::int from public.clinic_items where kind = 'word_retest'
-            and student_id = '10000000-0000-4000-8000-00000000c019'
-            and session_id = '30000000-0000-4000-8000-00000000a019' and status = 'open'), 1,
-  '트리거: 단어 재시험 클리닉이 생긴다');
-select is((select count(*)::int from public.clinic_items where kind = 'concept_review'), 0,
-  '트리거: 체크 안 한 개념 보완은 없다');
+select lives_ok($$insert into public.lesson_notes (session_id, student_id, note)
+  values ('30000000-0000-4000-8000-00000000a019', '10000000-0000-4000-8000-00000000c019', '(가짜) 단어 약함')$$,
+  '원장: 메모 insert');
+select lives_ok($$insert into public.lesson_notes (session_id, student_id, note)
+  values ('30000000-0000-4000-8000-00000000a019', '10000000-0000-4000-8000-00000000c019', '(가짜) 다시')
+  on conflict (session_id, student_id) do update set note = excluded.note$$,
+  '원장: upsert로 메모 고치기');
+select is((select count(*)::int from public.clinic_items), 0, '메모를 저장해도 클리닉은 생기지 않는다(트리거 삭제)');
+select throws_ok($$insert into public.lesson_notes (session_id, student_id, needs_word_retest)
+  values ('30000000-0000-4000-8000-00000000a019', '10000000-0000-4000-8000-00000000d019', true)$$,
+  '42703', null, 'needs_word_retest 컬럼은 없다');
 
-select lives_ok($$insert into public.lesson_notes (session_id, student_id, note, needs_word_retest, needs_concept_review)
-  values ('30000000-0000-4000-8000-00000000a019', '10000000-0000-4000-8000-00000000c019', '(가짜) 다시', true, true)
-  on conflict (session_id, student_id) do update set note = excluded.note,
-    needs_word_retest = excluded.needs_word_retest, needs_concept_review = excluded.needs_concept_review$$,
-  '원장: upsert로 개념 보완도 체크');
-select is((select count(*)::int from public.clinic_items where student_id = '10000000-0000-4000-8000-00000000c019'), 2,
-  '트리거: 두 번 저장해도 종류별로 한 행씩(2행)');
-
--- 단어 재시험을 끝낸 뒤 체크를 끄면 끝낸 행은 남는다. 개념 보완(안 끝냄) 체크를 끄면 지워진다.
+select lives_ok($$insert into public.clinic_items (student_id, session_id, kind)
+  values ('10000000-0000-4000-8000-00000000c019', '30000000-0000-4000-8000-00000000a019', 'word_retest')$$,
+  '원장: 수업에 묶인 클리닉 추가');
 select lives_ok($$update public.clinic_items set status = 'done' where kind = 'word_retest'$$, '원장: 단어 재시험 끝냄');
 select isnt((select done_at from public.clinic_items where kind = 'word_retest'), null, '트리거: done_at이 채워진다');
-select lives_ok($$update public.lesson_notes set needs_word_retest = false, needs_concept_review = false
-  where student_id = '10000000-0000-4000-8000-00000000c019'$$, '원장: 체크 둘 다 끔');
-select is((select count(*)::int from public.clinic_items where kind = 'concept_review'), 0,
-  '트리거: 안 끝낸 개념 보완은 지워진다');
-select is((select count(*)::int from public.clinic_items where kind = 'word_retest' and status = 'done'), 1,
-  '트리거: 끝낸 단어 재시험은 기록으로 남는다');
 select lives_ok($$update public.clinic_items set status = 'open' where kind = 'word_retest'$$, '원장: 다시 열기');
 select is((select done_at from public.clinic_items where kind = 'word_retest'), null, '트리거: 다시 열면 done_at이 비워진다');
 select lives_ok($$update public.clinic_items set status = 'done' where kind = 'word_retest'$$, '원장: 다시 끝냄');
-
--- 메모 행을 지우면 안 끝낸 클리닉만 지워진다.
-select lives_ok($$update public.lesson_notes set needs_concept_review = true
-  where student_id = '10000000-0000-4000-8000-00000000c019'$$, '원장: 개념 보완 다시 체크');
 select lives_ok($$delete from public.lesson_notes where student_id = '10000000-0000-4000-8000-00000000c019'$$,
   '원장: 메모 삭제');
-select is((select array_agg(kind::text || ':' || status::text order by kind) from public.clinic_items
-            where student_id = '10000000-0000-4000-8000-00000000c019'), ARRAY['word_retest:done'],
-  '트리거: 메모를 지우면 안 끝낸 개념 보완만 사라진다');
+select is((select count(*)::int from public.clinic_items), 1, '메모를 지워도 클리닉은 그대로');
 
 -- 반 소속·형식 검사
-select throws_ok($$insert into public.lesson_notes (session_id, student_id, needs_word_retest)
-  values ('30000000-0000-4000-8000-00000000b019', '10000000-0000-4000-8000-00000000c019', true)$$,
+select throws_ok($$insert into public.lesson_notes (session_id, student_id, note)
+  values ('30000000-0000-4000-8000-00000000b019', '10000000-0000-4000-8000-00000000c019', '(가짜)')$$,
   'P0001', '이 반 학생이 아니에요. 반 배정을 먼저 확인해 주세요.', '반에 없는 학생 메모는 거부');
 select throws_ok($$insert into public.lesson_notes (session_id, student_id, note)
   values ('30000000-0000-4000-8000-00000000a019', '10000000-0000-4000-8000-00000000d019', repeat('가', 1001))$$,
@@ -109,9 +93,11 @@ select throws_ok($$insert into public.lesson_notes (session_id, student_id, note
 select throws_ok($$insert into public.lesson_notes (session_id, student_id, note)
   values ('30000000-0000-4000-8000-00000000a019', '10000000-0000-4000-8000-00000000d019', E'a\x07')$$,
   '23514', null, '메모 제어 문자 거부');
-select lives_ok($$insert into public.lesson_notes (session_id, student_id, note, needs_concept_review)
-  values ('30000000-0000-4000-8000-00000000a019', '10000000-0000-4000-8000-00000000d019', E'(가짜)\n두 줄', true)$$,
-  '메모 줄바꿈은 허용, 학생 B 개념 보완');
+select lives_ok($$insert into public.lesson_notes (session_id, student_id, note)
+  values ('30000000-0000-4000-8000-00000000a019', '10000000-0000-4000-8000-00000000d019', E'(가짜)\n두 줄')$$,
+  '메모 줄바꿈은 허용');
+select lives_ok($$insert into public.clinic_items (student_id, kind)
+  values ('10000000-0000-4000-8000-00000000d019', 'concept_review')$$, '원장: 학생 B 개념 보완');
 select lives_ok($$insert into public.clinic_items (student_id, kind, memo)
   values ('10000000-0000-4000-8000-00000000c019', 'concept_review', '(가짜) 관계대명사')$$, '원장: 클리닉 직접 추가');
 select throws_ok($$insert into public.clinic_items (student_id, kind, memo)
@@ -166,8 +152,8 @@ select throws_ok($$insert into public.test_results (student_id, taken_on, kind, 
   values ('10000000-0000-4000-8000-00000000c019', '2026-11-05', 'word', '(가짜)', 20, 20)$$, '42501', null, '학생: 테스트 insert는 RLS 에러');
 select throws_ok($$insert into public.clinic_items (student_id, kind)
   values ('10000000-0000-4000-8000-00000000c019', 'word_retest')$$, '42501', null, '학생: 클리닉 insert는 RLS 에러');
-select throws_ok($$insert into public.lesson_notes (session_id, student_id, needs_word_retest)
-  values ('30000000-0000-4000-8000-00000000a019', '10000000-0000-4000-8000-00000000c019', true)$$, '42501', null,
+select throws_ok($$insert into public.lesson_notes (session_id, student_id, note)
+  values ('30000000-0000-4000-8000-00000000a019', '10000000-0000-4000-8000-00000000c019', '(가짜)')$$, '42501', null,
   '학생: 수업 메모 insert는 RLS 에러');
 select throws_ok($$insert into public.counsel_notes (student_id, counseled_on, method, party, body)
   values ('10000000-0000-4000-8000-00000000c019', '2026-11-05', 'phone', 'student', '(가짜)')$$, '42501', null,
@@ -203,8 +189,8 @@ select is((select count(*)::int from public.counsel_notes), 0, '원장 aal1: 상
 select throws_ok($$insert into public.counsel_notes (student_id, counseled_on, method, party, body)
   values ('10000000-0000-4000-8000-00000000c019', '2026-11-05', 'phone', 'student', '(가짜)')$$, '42501', null,
   '원장 aal1: 상담 insert는 RLS 에러');
-select throws_ok($$insert into public.lesson_notes (session_id, student_id, needs_word_retest)
-  values ('30000000-0000-4000-8000-00000000a019', '10000000-0000-4000-8000-00000000c019', true)$$, 'P0001', null,
+select throws_ok($$insert into public.lesson_notes (session_id, student_id, note)
+  values ('30000000-0000-4000-8000-00000000a019', '10000000-0000-4000-8000-00000000c019', '(가짜)')$$, 'P0001', null,
   '원장 aal1: 수업 메모 insert 거부(반 명단이 안 보여 소속 트리거가 먼저 막는다)');
 reset role;
 

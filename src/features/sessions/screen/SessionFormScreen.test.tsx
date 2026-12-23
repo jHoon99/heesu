@@ -4,7 +4,13 @@ import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { ToastProvider } from "@/design-system";
 import type { ClassSummary } from "@/features/classes";
-import { createSession, getSession, updateSession } from "../data/sessions";
+import {
+  createSession,
+  getPreviousBook,
+  getSession,
+  listSessionNotes,
+  updateSession,
+} from "../data/sessions";
 import { SessionFormScreen } from "./SessionFormScreen";
 
 const push = vi.fn();
@@ -29,11 +35,6 @@ const classX: ClassSummary = {
   capacity: null,
   memberCount: 0,
 };
-vi.mock("@/features/clinic", () => ({
-  SessionNotesCard: ({ sessionId }: { sessionId: string }) => (
-    <h2>{`학생별 기록 ${sessionId}`}</h2>
-  ),
-}));
 vi.mock("@/features/classes", async (orig) => ({
   ...(await orig<typeof import("@/features/classes")>()),
   useClasses: () => ({ data: [classX], isPending: false, isError: false }),
@@ -42,6 +43,8 @@ vi.mock("@/features/classes", async (orig) => ({
 const get = vi.mocked(getSession);
 const create = vi.mocked(createSession);
 const update = vi.mocked(updateSession);
+const previous = vi.mocked(getPreviousBook);
+const notes = vi.mocked(listSessionNotes);
 const SID = "7a1c2b3a-1111-4222-8333-444455556666";
 
 function setup(mode: "new" | "edit") {
@@ -60,8 +63,9 @@ function setup(mode: "new" | "edit") {
   );
   return userEvent.setup();
 }
-const dateInput = () => screen.getByLabelText(/수업 날짜/) as HTMLInputElement;
-const dueInput = () => screen.getByLabelText("숙제 마감") as HTMLInputElement;
+const dateInput = () => screen.getByLabelText(/날짜/) as HTMLInputElement;
+const cell = (name: string) => screen.getByLabelText(name) as HTMLInputElement;
+const none = { word: null, grammar: null, reading: null };
 
 describe("SessionFormScreen", () => {
   beforeEach(() => {
@@ -69,30 +73,47 @@ describe("SessionFormScreen", () => {
       toFake: ["Date"],
       now: new Date("2026-11-02T03:00:00Z"),
     });
-    for (const m of [push, get, create, update]) m.mockReset();
+    for (const m of [push, get, create, update, previous, notes]) m.mockReset();
+    previous.mockResolvedValue(null);
+    notes.mockResolvedValue([]);
     search = new URLSearchParams();
   });
   afterEach(() => {
     vi.useRealTimers();
   });
 
-  it("defaults to today and the next scheduled day, then follows the date", async () => {
+  it("defaults to today and fills the book from the class's previous session", async () => {
     search = new URLSearchParams(`class=${X}`);
+    previous.mockResolvedValue({
+      word: "단어장",
+      grammar: "문법책",
+      reading: null,
+    });
     setup("new");
     expect(dateInput().value).toBe("2026-11-02");
-    await waitFor(() => expect(dueInput().value).toBe("2026-11-04"));
-    fireEvent.change(dateInput(), { target: { value: "2026-11-04" } });
-    await waitFor(() => expect(dueInput().value).toBe("2026-11-09"));
+    await waitFor(() => expect(cell("VOCA 교재").value).toBe("단어장"));
+    expect(cell("Grammar 교재").value).toBe("문법책");
+    expect(cell("Reading 교재").value).toBe("");
+    expect(previous).toHaveBeenCalledWith(X, "2026-11-02");
+    expect(screen.queryByLabelText("숙제 마감")).toBeNull();
   });
 
-  it("stops following once the due date is changed by hand", async () => {
+  it("stops following once a book cell is changed by hand", async () => {
     search = new URLSearchParams(`class=${X}`);
-    setup("new");
-    await waitFor(() => expect(dueInput().value).toBe("2026-11-04"));
-    fireEvent.change(dueInput(), { target: { value: "2026-11-05" } });
+    previous.mockImplementation((_c, date) =>
+      Promise.resolve({
+        word: date === "2026-11-02" ? "단어장" : "새 단어장",
+        grammar: null,
+        reading: null,
+      }),
+    );
+    const user = setup("new");
+    await waitFor(() => expect(cell("VOCA 교재").value).toBe("단어장"));
+    await user.clear(cell("VOCA 교재"));
+    await user.type(cell("VOCA 교재"), "직접");
     fireEvent.change(dateInput(), { target: { value: "2026-11-04" } });
-    await waitFor(() => expect(dateInput().value).toBe("2026-11-04"));
-    expect(dueInput().value).toBe("2026-11-05");
+    await waitFor(() => expect(previous).toHaveBeenCalledWith(X, "2026-11-04"));
+    expect(cell("VOCA 교재").value).toBe("직접");
   });
 
   it("shows the duplicate-date message on the date field for 23505", async () => {
@@ -113,7 +134,7 @@ describe("SessionFormScreen", () => {
     await user.click(screen.getByRole("button", { name: "저장" }));
     expect(await screen.findByText("반을 골라 주세요.")).toBeInTheDocument();
     expect(create).not.toHaveBeenCalled();
-    expect(screen.queryByRole("heading", { name: /학생별 기록/ })).toBeNull();
+    expect(screen.queryByRole("heading", { name: "학생 메모" })).toBeNull();
   });
 
   it.each([[""], ["id=abc"]])("shows the not-found card for %j", (qs) => {
@@ -129,35 +150,40 @@ describe("SessionFormScreen", () => {
     expect(get).not.toHaveBeenCalled();
   });
 
-  it("saves an edit, toasts and returns to the class list", async () => {
+  it("saves an edit, toasts and returns to that month's list", async () => {
     search = new URLSearchParams(`id=${SID}`);
     get.mockResolvedValue({
       id: SID,
       classId: X,
       date: "2026-11-02",
-      summary: "분수",
-      homework: null,
-      homeworkDue: "2026-11-06",
+      book: none,
+      content: { ...none, grammar: "분수" },
+      homework: none,
+      parentComment: null,
     });
+    notes.mockResolvedValue([{ studentId: "a", name: "김하늘", note: "메모" }]);
     update.mockResolvedValue(undefined);
     const user = setup("edit");
     expect(await screen.findByDisplayValue("분수")).toBeInTheDocument();
-    expect(dueInput().value).toBe("2026-11-06");
+    expect(cell("Grammar 수업 내용").value).toBe("분수");
     expect(
-      screen.getByRole("heading", { name: `학생별 기록 ${SID}` }),
+      await screen.findByRole("heading", { name: "학생 메모" }),
     ).toBeInTheDocument();
+    expect(await screen.findByLabelText("김하늘 메모")).toHaveValue("메모");
+    expect(previous).not.toHaveBeenCalled();
+    await user.type(cell("VOCA 숙제"), "day 1-3");
+    await user.type(screen.getByLabelText("학부모 코멘트"), "안녕하세요");
     await user.click(screen.getByRole("button", { name: "저장" }));
     await waitFor(() =>
-      expect(push).toHaveBeenCalledWith(`/admin/sessions?class=${X}`),
+      expect(push).toHaveBeenCalledWith("/admin/sessions?month=2026-11"),
     );
     expect(update).toHaveBeenCalledWith(SID, {
       date: "2026-11-02",
-      summary: "분수",
-      homework: null,
-      homeworkDue: "2026-11-06",
+      book: none,
+      content: { ...none, grammar: "분수" },
+      homework: { ...none, word: "day 1-3" },
+      parentComment: "안녕하세요",
     });
-    expect(
-      await screen.findByText("수업일지를 저장했어요."),
-    ).toBeInTheDocument();
+    expect(await screen.findByText("저장했어요.")).toBeInTheDocument();
   });
 });

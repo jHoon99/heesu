@@ -5,7 +5,7 @@
 begin;
 set local client_min_messages = warning;
 create extension if not exists pgtap with schema extensions;
-select plan(81);
+select plan(82);
 
 -- 시드는 테스트 파일 사이에 남아 있다. 세는 테이블은 비우고 시작한다(rollback으로 되돌린다).
 delete from public.guardian_tokens;
@@ -41,9 +41,9 @@ insert into public.class_members (class_id, student_id, created_at) values
 
 -- 서울 기준 오늘 t. X: t, t-10, t-27, t-28, t+1. Y: t-5(배정 전, A 행 없음), t-8(배정 전, A 출결 행 있음).
 -- Z: t-15(A 숙제 행만 있고, 아래에서 A를 Z에서 뺀다 = 지금 소속이 아닌 반).
-insert into public.sessions (id, class_id, date, summary, homework, homework_due)
+insert into public.sessions (id, class_id, date, content_grammar, homework_word, parent_comment)
 select v.id::uuid, v.class_id::uuid, (now() at time zone 'Asia/Seoul')::date + v.off, v.summary, v.homework,
-       case when v.homework is null then null else (now() at time zone 'Asia/Seoul')::date + 2 end
+       case when v.homework is null then null else '(가짜) 반 전체 코멘트' end
   from (values
     ('30000000-0000-4000-8000-00000000a013', '20000000-0000-4000-8000-00000000a013', 0, '(가짜) 현재완료', '(가짜) 단어 20개'),
     ('30000000-0000-4000-8000-00000000b013', '20000000-0000-4000-8000-00000000a013', -10, null, null),
@@ -55,16 +55,17 @@ select v.id::uuid, v.class_id::uuid, (now() at time zone 'Asia/Seoul')::date + v
     ('30000000-0000-4000-8000-000000002013', '20000000-0000-4000-8000-00000000c013', -15, null, null)
   ) as v(id, class_id, off, summary, homework);
 
--- A: t present/done(자동 +1), t-10 late/missing, Y t-8 makeup(숙제 없음), Z t-15 숙제 done(출결 없음). B: t absent. A 수동 +2.
+-- A: t present/과제 A, t-10 late/과제 C, Y t-8 makeup(등급 없음), Z t-15 과제 A(출결 없음). B: t absent/과제 F.
 insert into public.attendance (session_id, student_id, status) values
   ('30000000-0000-4000-8000-00000000a013', '10000000-0000-4000-8000-00000000c013', 'present'),
   ('30000000-0000-4000-8000-00000000b013', '10000000-0000-4000-8000-00000000c013', 'late'),
   ('30000000-0000-4000-8000-00000000a013', '10000000-0000-4000-8000-00000000d013', 'absent'),
   ('30000000-0000-4000-8000-000000001013', '10000000-0000-4000-8000-00000000c013', 'makeup');
-insert into public.homework_checks (session_id, student_id, status) values
-  ('30000000-0000-4000-8000-00000000a013', '10000000-0000-4000-8000-00000000c013', 'done'),
-  ('30000000-0000-4000-8000-00000000b013', '10000000-0000-4000-8000-00000000c013', 'missing'),
-  ('30000000-0000-4000-8000-000000002013', '10000000-0000-4000-8000-00000000c013', 'done');
+insert into public.homework_grades (session_id, student_id, word, word_attempt, homework_grade, homework_text, attitude_grade) values
+  ('30000000-0000-4000-8000-00000000a013', '10000000-0000-4000-8000-00000000c013', 'pass', 2, 'A', '(가짜) A만 보는 설명', 'B'),
+  ('30000000-0000-4000-8000-00000000b013', '10000000-0000-4000-8000-00000000c013', 'fail', null, 'C', null, null),
+  ('30000000-0000-4000-8000-000000002013', '10000000-0000-4000-8000-00000000c013', null, null, 'A', null, null),
+  ('30000000-0000-4000-8000-00000000a013', '10000000-0000-4000-8000-00000000d013', 'fail', null, 'F', '(가짜) B만 보는 설명', null);
 -- A를 Z에서 뺀다(행은 남는다).
 delete from public.class_members
  where class_id = '20000000-0000-4000-8000-00000000c013' and student_id = '10000000-0000-4000-8000-00000000c013';
@@ -166,12 +167,13 @@ select lives_ok($$select public.guardian_view(current_setting('test.tok2'))$$, '
 -- ─── 조회 (anon, POST, tok2) ────────────────────────────────────────
 select set_config('test.view', public.guardian_view(current_setting('test.tok2'))::text, true);
 select is((select array_agg(k order by k) from jsonb_object_keys(current_setting('test.view')::jsonb) k),
-  ARRAY['clinic', 'name', 'records', 'tests', 'today', 'total_points', 'week'],
-  '조회: 키는 clinic·name·records·tests·today·total_points·week뿐');
+  ARRAY['academy_name', 'name', 'notices', 'records', 'tests', 'today'],
+  '조회: 키는 academy_name·name·notices·records·tests·today뿐 (포인트·클리닉 없음)');
 select is(current_setting('test.view')::jsonb ->> 'name', '가짜링크A', '조회: 이름 = A');
 select is(current_setting('test.view')::jsonb ->> 'today', ((now() at time zone 'Asia/Seoul')::date)::text,
   '조회: today = 서울 날짜');
-select is((current_setting('test.view')::jsonb ->> 'total_points')::int, 3, '조회: 포인트 = 자동 1 + 수동 2');
+select is(current_setting('test.view')::jsonb ->> 'academy_name',
+  (select value ->> 'academy_name' from public.site_content where key = 'legal'), '조회: 학원명 = 법정 표시의 학원명');
 select is((select array_agg((e ->> 'date')::date order by ord)
              from jsonb_array_elements(current_setting('test.view')::jsonb -> 'records') with ordinality as r(e, ord)),
   ARRAY[(now() at time zone 'Asia/Seoul')::date,
@@ -182,30 +184,34 @@ select is((select array_agg((e ->> 'date')::date order by ord)
   '조회: records = t, t-8, t-10, t-15, t-27 (내림차순; t-28·미래·행 없는 배정 전 수업 없음)');
 select is((select array_agg(distinct k order by k)
              from jsonb_array_elements(current_setting('test.view')::jsonb -> 'records') e, jsonb_object_keys(e) k),
-  ARRAY['attendance', 'class_name', 'date', 'homework'], '조회: records 항목 키');
+  ARRAY['attendance', 'class_name', 'date', 'homework_grade'], '조회: records 항목 키');
 select is(current_setting('test.view')::jsonb -> 'records' -> 0,
   jsonb_build_object('date', (now() at time zone 'Asia/Seoul')::date, 'class_name', '가짜 링크반 X',
-                     'attendance', 'present', 'homework', 'done'),
-  '조회: records[0] = 오늘 present/done');
+                     'attendance', 'present', 'homework_grade', 'A'),
+  '조회: records[0] = 오늘 present/A');
 select is(current_setting('test.view')::jsonb -> 'records' -> 1,
   jsonb_build_object('date', (now() at time zone 'Asia/Seoul')::date - 8, 'class_name', '가짜 링크반 Y',
-                     'attendance', 'makeup', 'homework', 'none'),
-  '조회: 배정 전 수업이라도 A 출결 행이 있으면 들어간다 (Y t-8 makeup/none)');
+                     'attendance', 'makeup', 'homework_grade', null),
+  '조회: 배정 전 수업이라도 A 출결 행이 있으면 들어간다 (Y t-8 makeup)');
 select is(current_setting('test.view')::jsonb -> 'records' -> 2 ->> 'attendance', 'late', '조회: t-10 출결 late');
-select is(current_setting('test.view')::jsonb -> 'records' -> 2 ->> 'homework', 'missing', '조회: t-10 숙제 missing');
+select is(current_setting('test.view')::jsonb -> 'records' -> 2 ->> 'homework_grade', 'C', '조회: t-10 과제 C');
 select is(current_setting('test.view')::jsonb -> 'records' -> 3,
   jsonb_build_object('date', (now() at time zone 'Asia/Seoul')::date - 15, 'class_name', '가짜 링크반 Z',
-                     'attendance', 'none', 'homework', 'done'),
-  '조회: 지금 소속이 아닌 반이라도 A 숙제 행이 있으면 들어간다 (Z t-15 none/done)');
+                     'attendance', 'none', 'homework_grade', 'A'),
+  '조회: 지금 소속이 아닌 반이라도 A 등급 행이 있으면 들어간다 (Z t-15)');
 select is(current_setting('test.view')::jsonb -> 'records' -> 4 ->> 'attendance', 'none', '조회: t-27 출결 none');
-select is(current_setting('test.view')::jsonb -> 'records' -> 4 ->> 'homework', 'none', '조회: t-27 숙제 none');
+select is(current_setting('test.view')::jsonb -> 'records' -> 4 ->> 'homework_grade', null, '조회: t-27 과제 등급 없음');
 select ok(position('absent' in current_setting('test.view')) = 0, '조회: B의 absent가 섞이지 않는다');
-select is(current_setting('test.view')::jsonb -> 'week',
+select is(current_setting('test.view')::jsonb -> 'notices',
   jsonb_build_array(jsonb_build_object(
     'date', (now() at time zone 'Asia/Seoul')::date, 'class_name', '가짜 링크반 X',
-    'summary', '(가짜) 현재완료', 'homework', '(가짜) 단어 20개',
-    'homework_due', (now() at time zone 'Asia/Seoul')::date + 2)),
-  '조회: week = 오늘 수업 하나, 글자 그대로');
+    'word', 'pass', 'word_attempt', 2,
+    'homework_grade', 'A', 'homework_text', '(가짜) A만 보는 설명',
+    'attitude_grade', 'B', 'attitude_text', null,
+    'homework_word', '(가짜) 단어 20개', 'homework_grammar', null, 'homework_reading', null,
+    'parent_comment', '(가짜) 반 전체 코멘트')),
+  '조회: notices = 가장 최근 수업(오늘) 하나, 글자 그대로');
+select ok(position('B만 보는' in current_setting('test.view')) = 0, '조회: B의 등급 설명이 섞이지 않는다');
 select ok(position('가짜링크B' in current_setting('test.view')) = 0, '조회: B 이름이 없다');
 
 -- ─── 조회 실패: 모두 같은 문구 ───────────────────────────────────────

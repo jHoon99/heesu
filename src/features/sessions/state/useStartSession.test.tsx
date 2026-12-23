@@ -22,11 +22,7 @@ describe("useStartSession", () => {
     );
     const { result } = renderHook(() => useStartSession(), { wrapper });
     await act(async () => {
-      await result.current.mutateAsync({
-        classId: "c1",
-        date: "2026-11-04",
-        homeworkDue: null,
-      });
+      await result.current.mutateAsync({ classId: "c1", date: "2026-11-04" });
     });
     await waitFor(() => {
       expect(

@@ -3,7 +3,6 @@ import {
   buildHomeworkItems,
   canSubmit,
   formatSubmittedAt,
-  homeworkProgress,
   pickTodayHomework,
   sortHomework,
   type HomeworkItem,
@@ -21,8 +20,9 @@ const session = (
   id,
   class_id: "cA",
   date,
-  homework: "교재 10쪽",
-  homework_due: null,
+  homework_word: null,
+  homework_grammar: "교재 10쪽",
+  homework_reading: null,
   classes: { name: "A반" },
   ...over,
 });
@@ -30,16 +30,13 @@ const session = (
 const item = (
   id: string,
   date: string,
-  status: HomeworkItem["status"] = "none",
   over: Partial<HomeworkItem> = {},
 ): HomeworkItem => ({
   sessionId: id,
   classId: "cA",
   className: "A반",
   date,
-  homework: "x",
-  due: null,
-  status,
+  homework: { word: "x", grammar: null, reading: null },
   submittedAt: null,
   ...over,
 });
@@ -48,7 +45,7 @@ describe("buildHomeworkItems", () => {
   it("drops blank homework, future dates and sessions without a class", () => {
     const out = buildHomeworkItems(
       [
-        session("blank", "2026-11-03", { homework: "  " }),
+        session("blank", "2026-11-03", { homework_grammar: "  " }),
         session("future", "2026-11-06"),
         session("noclass", "2026-11-03", { classes: null }),
         session("ok", "2026-11-04"),
@@ -63,7 +60,7 @@ describe("buildHomeworkItems", () => {
   it("ignores a missing check whose session is not loaded", () => {
     const out = buildHomeworkItems(
       [session("s1", "2026-11-04")],
-      [{ session_id: "gone", status: "missing", submitted_at: null }],
+      [{ session_id: "gone", submitted_at: null }],
       TODAY,
       NO_JOIN,
     );
@@ -76,16 +73,17 @@ describe("buildHomeworkItems", () => {
       [
         {
           session_id: "s2",
-          status: "done",
           submitted_at: "2026-11-03T01:00:00Z",
         },
       ],
       TODAY,
       NO_JOIN,
     );
-    expect(out[0]).toMatchObject({ status: "none", submittedAt: null });
+    expect(out[0]).toMatchObject({
+      homework: { word: null, grammar: "교재 10쪽", reading: null },
+      submittedAt: null,
+    });
     expect(out[1]).toMatchObject({
-      status: "done",
       submittedAt: "2026-11-03T01:00:00Z",
     });
   });
@@ -94,7 +92,6 @@ describe("buildHomeworkItems", () => {
     const joined = new Map([["cA", "2026-11-04"]]);
     const missing = (id: string) => ({
       session_id: id,
-      status: "missing" as const,
       submitted_at: null,
     });
 
@@ -151,61 +148,31 @@ describe("buildHomeworkItems", () => {
 });
 
 describe("sortHomework", () => {
-  it("puts missing first (oldest first), then the rest newest first", () => {
+  it("puts the newest first, then by class name", () => {
     const out = sortHomework([
-      item("a", "2026-11-04"),
-      item("b", "2026-10-28", "missing"),
-      item("c", "2026-11-03", "done"),
-      item("d", "2026-11-02", "missing"),
+      item("a", "2026-11-03"),
+      item("b", "2026-11-04", { className: "B반" }),
+      item("c", "2026-11-04"),
     ]);
-    expect(out.map((i) => i.date)).toEqual([
-      "2026-10-28",
-      "2026-11-02",
-      "2026-11-04",
-      "2026-11-03",
-    ]);
+    expect(out.map((i) => i.sessionId)).toEqual(["c", "b", "a"]);
   });
 });
 
 describe("pickTodayHomework", () => {
-  it("takes the latest per class plus all missing", () => {
+  it("takes the latest per class", () => {
     const out = pickTodayHomework([
       item("a1", "2026-11-04"),
-      item("a2", "2026-11-02", "missing"),
-      item("a3", "2026-10-30", "done"),
-      item("b1", "2026-11-03", "done", { classId: "cB", className: "B반" }),
-    ]);
-    expect(out.map((i) => i.sessionId)).toEqual(["a2", "a1", "b1"]);
-  });
-
-  it("does not repeat a missing latest item", () => {
-    const out = pickTodayHomework([
-      item("a1", "2026-11-04", "missing"),
       item("a2", "2026-11-02"),
+      item("b1", "2026-11-03", { classId: "cB", className: "B반" }),
     ]);
-    expect(out.map((i) => i.sessionId)).toEqual(["a1"]);
+    expect(out.map((i) => i.sessionId)).toEqual(["a1", "b1"]);
   });
 });
 
-describe("canSubmit / homeworkProgress", () => {
-  it("allows submit only when not done and not yet submitted", () => {
-    expect(canSubmit(item("a", "d", "none"))).toBe(true);
-    expect(canSubmit(item("a", "d", "missing"))).toBe(true);
-    expect(canSubmit(item("a", "d", "missing", { submittedAt: "t" }))).toBe(
-      false,
-    );
-    expect(canSubmit(item("a", "d", "done"))).toBe(false);
-  });
-
-  it("counts done or submitted as finished", () => {
-    expect(
-      homeworkProgress([
-        item("a", "d", "done"),
-        item("b", "d", "none", { submittedAt: "t" }),
-        item("c", "d", "none"),
-        item("e", "d", "missing"),
-      ]),
-    ).toEqual({ finished: 2, total: 4 });
+describe("canSubmit", () => {
+  it("allows submit until it was submitted", () => {
+    expect(canSubmit(item("a", "d"))).toBe(true);
+    expect(canSubmit(item("a", "d", { submittedAt: "t" }))).toBe(false);
   });
 });
 

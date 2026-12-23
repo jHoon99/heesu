@@ -1,5 +1,5 @@
 -- points·자동 포인트 트리거·student_point_totals 테스트(설계 13장 S1·S3, 아키텍처 §7, v1 스펙 §7·§11). 가짜 데이터만 쓴다.
--- 자동 포인트: 출결 present|makeup + 숙제 done이면 그 학생·수업에 자동 행 정확히 1개, 조건이 깨지면 그 행을 지운다.
+-- 자동 포인트: 출결 present|makeup + 과제 A이면 그 학생·수업에 자동 행 정확히 1개, 조건이 깨지면 그 행을 지운다.
 -- 수동 가감은 원장(admins + aal2)만, session_id 없이 사유와 함께 insert만(고치기·지우기 없음).
 -- 학생은 자기 행만, 같은 반 다른 학생·퇴원생·원장도 학생도 아닌 사용자·원장 aal1은 0행, anon은 권한 에러.
 begin;
@@ -36,7 +36,7 @@ insert into public.class_members (class_id, student_id) values
   ('20000000-0000-4000-8000-00000000a008', '10000000-0000-4000-8000-00000000e008');
 
 -- 수업 S1(X, 숙제 있음 — submit_homework 가능), S2(X, 숙제 없음 — submit_homework 불가, 여기서는 제출하지 않는다)
-insert into public.sessions (id, class_id, date, homework) values
+insert into public.sessions (id, class_id, date, homework_grammar) values
   ('30000000-0000-4000-8000-00000000a008', '20000000-0000-4000-8000-00000000a008', '2026-11-02', '(테스트) 단어 20개'),
   ('30000000-0000-4000-8000-00000000b008', '20000000-0000-4000-8000-00000000a008', '2026-11-04', null);
 
@@ -69,31 +69,31 @@ select table_privs_are('public', 'student_point_totals', 'authenticated', ARRAY[
 set local role authenticated;
 set local request.jwt.claims = '{"sub":"00000000-0000-4000-8000-00000000a008","role":"authenticated","aal":"aal2"}';
 
--- A·S1: 출결 present → 숙제 done
+-- A·S1: 출결 present → 과제 A
 insert into public.attendance (session_id, student_id, status)
   values ('30000000-0000-4000-8000-00000000a008', '10000000-0000-4000-8000-00000000c008', 'present')
   on conflict (session_id, student_id) do update
   set session_id = excluded.session_id, student_id = excluded.student_id, status = excluded.status;
 select is((select count(*)::int from public.points
             where session_id = '30000000-0000-4000-8000-00000000a008'),
-  0, '트리거: 출결 present만으로는 자동 행 없음 (숙제 미입력)');
-insert into public.homework_checks (session_id, student_id, status)
-  values ('30000000-0000-4000-8000-00000000a008', '10000000-0000-4000-8000-00000000c008', 'done')
+  0, '트리거: 출결 present만으로는 자동 행 없음 (과제 미입력)');
+insert into public.homework_grades (session_id, student_id, homework_grade)
+  values ('30000000-0000-4000-8000-00000000a008', '10000000-0000-4000-8000-00000000c008', 'A')
   on conflict (session_id, student_id) do update
-  set session_id = excluded.session_id, student_id = excluded.student_id, status = excluded.status;
+  set session_id = excluded.session_id, student_id = excluded.student_id, homework_grade = excluded.homework_grade;
 select results_eq($$select student_id, session_id, amount, reason from public.points
                      where session_id = '30000000-0000-4000-8000-00000000a008'$$,
   $$values ('10000000-0000-4000-8000-00000000c008'::uuid, '30000000-0000-4000-8000-00000000a008'::uuid, 1, '출석·숙제 완료')$$,
-  '트리거: present + done이면 (A, S1, 1, 출석·숙제 완료) 정확히 1행');
+  '트리거: present + 과제 A이면 (A, S1, 1, 출석·숙제 완료) 정확히 1행');
 
--- A·S2: 숙제 done 먼저 → 출결 makeup
-insert into public.homework_checks (session_id, student_id, status)
-  values ('30000000-0000-4000-8000-00000000b008', '10000000-0000-4000-8000-00000000c008', 'done')
+-- A·S2: 과제 A 먼저 → 출결 makeup
+insert into public.homework_grades (session_id, student_id, homework_grade)
+  values ('30000000-0000-4000-8000-00000000b008', '10000000-0000-4000-8000-00000000c008', 'A')
   on conflict (session_id, student_id) do update
-  set session_id = excluded.session_id, student_id = excluded.student_id, status = excluded.status;
+  set session_id = excluded.session_id, student_id = excluded.student_id, homework_grade = excluded.homework_grade;
 select is((select count(*)::int from public.points
             where session_id = '30000000-0000-4000-8000-00000000b008'),
-  0, '트리거: 숙제 done만으로는 자동 행 없음 (출결 미입력)');
+  0, '트리거: 과제 A만으로는 자동 행 없음 (출결 미입력)');
 insert into public.attendance (session_id, student_id, status)
   values ('30000000-0000-4000-8000-00000000b008', '10000000-0000-4000-8000-00000000c008', 'makeup')
   on conflict (session_id, student_id) do update
@@ -101,7 +101,7 @@ insert into public.attendance (session_id, student_id, status)
 select results_eq($$select student_id, amount, reason from public.points
                      where session_id = '30000000-0000-4000-8000-00000000b008'$$,
   $$values ('10000000-0000-4000-8000-00000000c008'::uuid, 1, '출석·숙제 완료')$$,
-  '트리거: 숙제 done 뒤 출결 makeup이어도 자동 행 정확히 1행');
+  '트리거: 과제 A 뒤 출결 makeup이어도 자동 행 정확히 1행');
 
 -- A·S1: present → late → present
 insert into public.attendance (session_id, student_id, status)
@@ -127,21 +127,21 @@ select is((select count(*)::int from public.points
             where session_id = '30000000-0000-4000-8000-00000000a008'),
   1, '트리거: 같은 present를 다시 저장해도 자동 행 1행 (중복 없음)');
 
--- A·S1: 숙제 done → missing → done
-insert into public.homework_checks (session_id, student_id, status)
-  values ('30000000-0000-4000-8000-00000000a008', '10000000-0000-4000-8000-00000000c008', 'missing')
+-- A·S1: 과제 A → C → A
+insert into public.homework_grades (session_id, student_id, homework_grade)
+  values ('30000000-0000-4000-8000-00000000a008', '10000000-0000-4000-8000-00000000c008', 'C')
   on conflict (session_id, student_id) do update
-  set session_id = excluded.session_id, student_id = excluded.student_id, status = excluded.status;
+  set session_id = excluded.session_id, student_id = excluded.student_id, homework_grade = excluded.homework_grade;
 select is((select count(*)::int from public.points
             where session_id = '30000000-0000-4000-8000-00000000a008'),
-  0, '트리거: 숙제 done → missing이면 그 수업 자동 행 0행');
-insert into public.homework_checks (session_id, student_id, status)
-  values ('30000000-0000-4000-8000-00000000a008', '10000000-0000-4000-8000-00000000c008', 'done')
+  0, '트리거: 과제 A → C이면 그 수업 자동 행 0행');
+insert into public.homework_grades (session_id, student_id, homework_grade)
+  values ('30000000-0000-4000-8000-00000000a008', '10000000-0000-4000-8000-00000000c008', 'A')
   on conflict (session_id, student_id) do update
-  set session_id = excluded.session_id, student_id = excluded.student_id, status = excluded.status;
+  set session_id = excluded.session_id, student_id = excluded.student_id, homework_grade = excluded.homework_grade;
 select is((select count(*)::int from public.points
             where session_id = '30000000-0000-4000-8000-00000000a008'),
-  1, '트리거: 숙제를 다시 done으로 고치면 자동 행 1행');
+  1, '트리거: 과제를 다시 A로 고치면 자동 행 1행');
 
 -- 수동 행이 있을 때 A·S1 출결 absent → S1 자동 행만 지워진다.
 select lives_ok($$insert into public.points (student_id, amount, reason)
@@ -166,18 +166,18 @@ insert into public.attendance (session_id, student_id, status)
   on conflict (session_id, student_id) do update
   set session_id = excluded.session_id, student_id = excluded.student_id, status = excluded.status;
 
--- C·S1: 출결 present, 숙제 none
+-- C·S1: 출결 present, 과제 미입력
 insert into public.attendance (session_id, student_id, status)
   values ('30000000-0000-4000-8000-00000000a008', '10000000-0000-4000-8000-00000000f008', 'present')
   on conflict (session_id, student_id) do update
   set session_id = excluded.session_id, student_id = excluded.student_id, status = excluded.status;
-insert into public.homework_checks (session_id, student_id, status)
-  values ('30000000-0000-4000-8000-00000000a008', '10000000-0000-4000-8000-00000000f008', 'none')
+insert into public.homework_grades (session_id, student_id, homework_grade)
+  values ('30000000-0000-4000-8000-00000000a008', '10000000-0000-4000-8000-00000000f008', null)
   on conflict (session_id, student_id) do update
-  set session_id = excluded.session_id, student_id = excluded.student_id, status = excluded.status;
+  set session_id = excluded.session_id, student_id = excluded.student_id, homework_grade = excluded.homework_grade;
 select is((select count(*)::int from public.points
             where student_id = '10000000-0000-4000-8000-00000000f008'),
-  0, '트리거: present + 숙제 none이면 0행');
+  0, '트리거: present + 과제 미입력이면 0행');
 
 -- 학생 제출(submitted_at만 바뀐다)은 포인트를 바꾸지 않는다. S1은 숙제가 있어 제출할 수 있다.
 set local request.jwt.claims = '{"sub":"00000000-0000-4000-8000-00000000f008","role":"authenticated","aal":"aal1"}';
@@ -191,7 +191,7 @@ select is((select count(*)::int from public.points
 select is((select count(*)::int from public.points
             where session_id = '30000000-0000-4000-8000-00000000a008'
               and student_id = '10000000-0000-4000-8000-00000000c008'),
-  1, '트리거: 숙제 done인 A가 제출해도 S1 자동 행은 여전히 1행');
+  1, '트리거: 과제 A인 A가 제출해도 S1 자동 행은 여전히 1행');
 
 -- ─── 수동 가감 (원장 aal2) ───────────────────────────────────────────
 set local role authenticated;
@@ -298,16 +298,16 @@ select throws_ok($$update public.attendance set session_id = '30000000-0000-4000
                      and student_id = '10000000-0000-4000-8000-00000000c008'$$,
   'P0001', '출결·숙제 기록은 다른 수업이나 학생으로 옮길 수 없어요.',
   '원장 aal2: attendance 행의 session_id 옮기기는 거부');
-select throws_ok($$update public.homework_checks set session_id = '30000000-0000-4000-8000-00000000b008'
+select throws_ok($$update public.homework_grades set session_id = '30000000-0000-4000-8000-00000000b008'
                    where session_id = '30000000-0000-4000-8000-00000000a008'
                      and student_id = '10000000-0000-4000-8000-00000000f008'$$,
   'P0001', '출결·숙제 기록은 다른 수업이나 학생으로 옮길 수 없어요.',
-  '원장 aal2: homework_checks 행의 session_id 옮기기는 거부');
-select throws_ok($$update public.homework_checks set student_id = '10000000-0000-4000-8000-00000000f008'
+  '원장 aal2: homework_grades 행의 session_id 옮기기는 거부');
+select throws_ok($$update public.homework_grades set student_id = '10000000-0000-4000-8000-00000000f008'
                    where session_id = '30000000-0000-4000-8000-00000000b008'
                      and student_id = '10000000-0000-4000-8000-00000000c008'$$,
   'P0001', '출결·숙제 기록은 다른 수업이나 학생으로 옮길 수 없어요.',
-  '원장 aal2: homework_checks 행의 student_id 옮기기는 거부');
+  '원장 aal2: homework_grades 행의 student_id 옮기기는 거부');
 select results_eq($$select student_id, session_id from public.points where session_id is not null
                      order by session_id$$,
   $$values ('10000000-0000-4000-8000-00000000c008'::uuid, '30000000-0000-4000-8000-00000000a008'::uuid),
@@ -329,10 +329,10 @@ select is((select count(*)::int from public.points where session_id = '30000000-
 
 -- ─── 행을 지우면 OLD 쌍을 다시 계산한다 (postgres로; 클라이언트는 delete 권한이 없다) ─
 reset role;
-delete from public.homework_checks
+delete from public.homework_grades
  where session_id = '30000000-0000-4000-8000-00000000a008' and student_id = '10000000-0000-4000-8000-00000000c008';
 select is((select count(*)::int from public.points where session_id = '30000000-0000-4000-8000-00000000a008'),
-  0, '삭제: A·S1 숙제 행을 지우면 S1 자동 행도 지워진다');
+  0, '삭제: A·S1 과제 등급 행을 지우면 S1 자동 행도 지워진다');
 select is((select count(*)::int from public.points
             where student_id = '10000000-0000-4000-8000-00000000c008' and session_id is null),
   2, '삭제: 수동 행 2개는 그대로');

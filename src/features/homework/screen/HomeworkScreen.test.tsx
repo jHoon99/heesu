@@ -19,9 +19,7 @@ const item = (id: string, over: Partial<HomeworkItem> = {}): HomeworkItem => ({
   classId: "c",
   className: "A반",
   date: "2026-11-04",
-  homework: `숙제 ${id}`,
-  due: null,
-  status: "none",
+  homework: { word: `단어 ${id}`, grammar: `문법 ${id}`, reading: null },
   submittedAt: null,
   ...over,
 });
@@ -49,25 +47,21 @@ describe("HomeworkScreen", () => {
     } as never);
   });
 
-  it("shows the missing item first with the 미완료 chip", async () => {
-    list.mockResolvedValue([
-      item("m", { status: "missing", date: "2026-10-28" }),
-      item("n"),
-    ]);
-    setup();
-    const rows = await screen.findAllByRole("listitem");
-    expect(within(rows[0]!).getByText("미완료")).toBeInTheDocument();
-    expect(within(rows[0]!).getByText("숙제 m")).toBeInTheDocument();
-  });
-
-  it("shows 완료 without a submit button for done items", async () => {
-    list.mockResolvedValue([item("d", { status: "done" })]);
+  it("shows word, grammar and reading on three lines, without a due date", async () => {
+    list.mockResolvedValue([item("n")]);
     setup();
     const row = await screen.findByRole("listitem");
-    expect(within(row).getByText("완료")).toBeInTheDocument();
     expect(
-      within(row).queryByRole("button", { name: "제출했어요" }),
-    ).not.toBeInTheDocument();
+      within(row)
+        .getAllByRole("term")
+        .map((t) => t.textContent),
+    ).toEqual(["단어", "문법", "독해"]);
+    expect(
+      within(row)
+        .getAllByRole("definition")
+        .map((d) => d.textContent),
+    ).toEqual(["단어 n", "문법 n", "-"]);
+    expect(within(row).queryByText(/마감/)).toBeNull();
   });
 
   it("shows the submitted time for a submitted item", async () => {
@@ -75,7 +69,8 @@ describe("HomeworkScreen", () => {
       item("a", { submittedAt: "2026-11-04T06:30:00Z" }),
     ]);
     setup();
-    expect(await screen.findByText(/제출했어요 · 11\/4 15:30/)).toBeVisible();
+    expect(await screen.findByText("제출 11/4 15:30")).toBeVisible();
+    expect(screen.queryByRole("button", { name: "제출했어요" })).toBeNull();
   });
 
   it("submits once even if clicked twice while pending", async () => {
@@ -88,13 +83,13 @@ describe("HomeworkScreen", () => {
       expect(screen.queryByRole("button", { name: "제출했어요" })).toBeNull(),
     );
     expect(submit).toHaveBeenCalledTimes(1);
-    expect(screen.getByText(/제출했어요 · /)).toBeInTheDocument();
+    expect(screen.getByText(/^제출 /)).toBeInTheDocument();
   });
 
   it("shows the empty message", async () => {
     list.mockResolvedValue([]);
     setup();
-    expect(await screen.findByText("아직 숙제가 없어요.")).toBeVisible();
+    expect(await screen.findByText("숙제 없음")).toBeVisible();
   });
 
   it("shows an error with a retry button when there is no data", async () => {
@@ -102,16 +97,6 @@ describe("HomeworkScreen", () => {
     list.mockResolvedValue([]);
     const user = setup();
     await user.click(await screen.findByRole("button", { name: "다시 시도" }));
-    expect(await screen.findByText("아직 숙제가 없어요.")).toBeVisible();
-  });
-
-  it("links each item to ask a question about its session", async () => {
-    list.mockResolvedValue([item("s1"), item("s2")]);
-    setup();
-    const links = await screen.findAllByRole("link", { name: "질문하기" });
-    expect(links.map((l) => l.getAttribute("href"))).toEqual([
-      "/s/questions?session=s1",
-      "/s/questions?session=s2",
-    ]);
+    expect(await screen.findByText("숙제 없음")).toBeVisible();
   });
 });

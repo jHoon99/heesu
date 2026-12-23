@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { render, screen, waitFor } from "@testing-library/react";
+import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { getGuardianView } from "../data/guardian";
@@ -19,18 +19,16 @@ const LINK_ERROR =
 const view = (over: Partial<GuardianView> = {}): GuardianView => ({
   name: "김하늘",
   today: "2026-11-04",
-  totalPoints: 12,
+  notices: [],
   records: [
     {
       date: "2026-11-03",
       className: "중1 A",
       attendance: "present",
-      homework: "done",
+      homeworkGrade: "B",
     },
   ],
-  week: [],
   tests: [],
-  clinic: [],
   ...over,
 });
 
@@ -52,52 +50,25 @@ beforeEach(() => {
 });
 
 describe("GuardianScreen", () => {
-  it("shows tests with a retest mark and clinic status", async () => {
+  it("shows tests as date, kind, title and score", async () => {
     get.mockResolvedValue(
       view({
         tests: [
-          {
-            date: "2026-11-03",
-            kind: "word",
-            title: "Day 12",
-            score: 12,
-            maxScore: 20,
-            passScore: 16,
-          },
-        ],
-        clinic: [
-          {
-            kind: "word_retest",
-            status: "open",
-            createdOn: "2026-11-03",
-            doneOn: null,
-          },
-          {
-            kind: "concept_review",
-            status: "done",
-            createdOn: "2026-11-01",
-            doneOn: "2026-11-02",
-          },
+          { date: "2026-11-03", kind: "reading", title: "Day 12", score: 85 },
         ],
       }),
     );
     setup();
-    expect(await screen.findByText(/단어 · Day 12/)).toBeInTheDocument();
-    expect(screen.getByText("12/20")).toBeInTheDocument();
-    expect(screen.getByText("재시험")).toBeInTheDocument();
-    expect(screen.getByText("하는 중")).toBeInTheDocument();
-    expect(screen.getByText("11/2(월) 끝냄")).toBeInTheDocument();
+    expect(await screen.findByText(/독해 · Day 12/)).toBeInTheDocument();
+    expect(screen.getByText("85점")).toBeInTheDocument();
+    expect(screen.queryByText("재시험")).toBeNull();
   });
 
-  it("shows empty tests and clinic", async () => {
-    get.mockResolvedValue(view());
+  it("has no points or clinic, and says 기록 없음 for empty tables", async () => {
+    get.mockResolvedValue(view({ records: [] }));
     setup();
-    expect(
-      await screen.findByText("최근 4주 동안 테스트 기록이 없어요."),
-    ).toBeInTheDocument();
-    expect(
-      screen.getByText("지금 해야 할 재시험·보완이 없어요."),
-    ).toBeInTheDocument();
+    expect(await screen.findAllByText("기록 없음")).toHaveLength(2);
+    expect(screen.queryByText(/포인트|클리닉|재시험/)).toBeNull();
   });
 
   it("shows the uniform error without a token", () => {
@@ -139,38 +110,27 @@ describe("GuardianScreen", () => {
     get.mockResolvedValue(view());
     setup();
     expect(await screen.findByText("김하늘 학생의 학습 기록")).toBeVisible();
-    expect(screen.getByText("12점")).toBeVisible();
-    expect(
-      screen.getByText("이번 주에는 아직 수업 기록이 없어요."),
-    ).toBeVisible();
     const chip = (name: string) =>
       screen.getByText(
         (_, el) => el?.tagName === "SPAN" && el.textContent === name,
       );
     expect(chip("출결 출석")).toBeInTheDocument();
-    expect(chip("숙제 완료")).toBeInTheDocument();
+    expect(screen.getByText("과제 B")).toBeInTheDocument();
     expect(get).toHaveBeenCalledWith("tok");
   });
 
-  it("wraps long summaries", async () => {
+  it("puts the latest notice above the tables and wraps long text", async () => {
+    const text = `안녕하세요\n${"가".repeat(2000)}`;
     get.mockResolvedValue(
-      view({
-        week: [
-          {
-            date: "2026-11-03",
-            className: "중1 A",
-            summary: "가".repeat(2000),
-            homework: "p.1",
-            homeworkDue: "2026-11-06",
-          },
-        ],
-      }),
+      view({ notices: [{ date: "2026-11-03", className: "중1 A", text }] }),
     );
     setup();
-    await waitFor(() =>
-      expect(screen.getByText("가".repeat(2000))).toHaveClass("break-words"),
+    const notice = await screen.findByText(/^안녕하세요/);
+    expect(notice).toHaveClass("break-words", "whitespace-pre-line");
+    const headings = screen.getAllByRole("heading").map((h) => h.textContent);
+    expect(headings.indexOf("11/3(화) 안내")).toBeLessThan(
+      headings.indexOf("최근 4주 출결"),
     );
-    expect(screen.getByText("마감 11/6(금)")).toBeVisible();
   });
 
   it("refetches for a new token instead of showing the previous student", async () => {

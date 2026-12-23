@@ -38,82 +38,63 @@ describe("guardianUrl", () => {
 const raw = {
   name: "김하늘",
   today: "2026-11-04",
-  total_points: 12,
+  academy_name: "희수영어",
+  notices: [
+    {
+      date: "2026-11-03",
+      class_name: "중1 A",
+      word: "pass",
+      word_attempt: 1,
+      homework_grade: "B",
+      homework_text: "어순체화 암기",
+      attitude_grade: null,
+      attitude_text: null,
+      homework_word: "day15-17",
+      homework_grammar: null,
+      homework_reading: null,
+      parent_comment: null,
+    },
+  ],
   records: [
     {
       date: "2026-11-03",
       class_name: "중1 A",
       attendance: "present",
-      homework: "done",
+      homework_grade: "B",
     },
   ],
-  week: [
-    {
-      date: "2026-11-03",
-      class_name: "중1 A",
-      summary: "문법",
-      homework: null,
-      homework_due: null,
-    },
-  ],
+  tests: [{ date: "2026-11-03", kind: "mock", title: "11월 모의", score: 82 }],
 };
 
 describe("parseGuardianView", () => {
-  it("maps snake_case to camelCase and keeps nulls", () => {
+  it("maps snake_case to camelCase", () => {
     const v = parseGuardianView(raw);
-    expect(v.totalPoints).toBe(12);
     expect(v.records[0]).toEqual({
       date: "2026-11-03",
       className: "중1 A",
       attendance: "present",
-      homework: "done",
-    });
-    expect(v.week[0]).toEqual({
-      date: "2026-11-03",
-      className: "중1 A",
-      summary: "문법",
-      homework: null,
-      homeworkDue: null,
-    });
-  });
-  it("maps tests and clinic, and defaults them to empty", () => {
-    expect(parseGuardianView(raw).tests).toEqual([]);
-    expect(parseGuardianView(raw).clinic).toEqual([]);
-    const v = parseGuardianView({
-      ...raw,
-      tests: [
-        {
-          date: "2026-11-03",
-          kind: "word",
-          title: "Day 1",
-          score: 12,
-          max_score: 20,
-          pass_score: null,
-        },
-      ],
-      clinic: [
-        {
-          kind: "word_retest",
-          status: "done",
-          created_on: "2026-11-01",
-          done_on: "2026-11-02",
-        },
-      ],
+      homeworkGrade: "B",
     });
     expect(v.tests[0]).toEqual({
       date: "2026-11-03",
-      kind: "word",
-      title: "Day 1",
-      score: 12,
-      maxScore: 20,
-      passScore: null,
+      kind: "mock",
+      title: "11월 모의",
+      score: 82,
     });
-    expect(v.clinic[0]).toEqual({
-      kind: "word_retest",
-      status: "done",
-      createdOn: "2026-11-01",
-      doneOn: "2026-11-02",
-    });
+    expect(v).not.toHaveProperty("totalPoints");
+    expect(v).not.toHaveProperty("clinic");
+  });
+  it("writes each notice in the text the owner sends", () => {
+    const [n] = parseGuardianView(raw).notices;
+    expect(n).toMatchObject({ date: "2026-11-03", className: "중1 A" });
+    expect(n?.text.split("\n").slice(0, 6)).toEqual([
+      "안녕하세요, 희수영어입니다.",
+      "11/3 학습 후 안내입니다.",
+      "< 김하늘 학생 >",
+      "[단어 테스트] 1차 통과",
+      "[과제 수행]",
+      "B : 어순체화 암기",
+    ]);
   });
   it("throws on a different shape", () => {
     expect(() =>

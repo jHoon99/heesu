@@ -1,9 +1,9 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { render, screen, waitFor } from "@testing-library/react";
+import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { ClassSummary } from "@/features/classes";
-import { listClassSessions } from "../data/sessions";
+import { listMonthSessions } from "../data/sessions";
 import { SessionListScreen } from "./SessionListScreen";
 
 const push = vi.fn();
@@ -31,7 +31,7 @@ vi.mock("@/features/classes", async (orig) => ({
   useClasses: () => ({ data: classList, isPending: false, isError: false }),
 }));
 
-const list = vi.mocked(listClassSessions);
+const list = vi.mocked(listMonthSessions);
 
 function setup() {
   const client = new QueryClient({
@@ -45,63 +45,62 @@ function setup() {
   return userEvent.setup();
 }
 
+const none = { word: null, grammar: null, reading: null };
+
 describe("SessionListScreen", () => {
   beforeEach(() => {
+    vi.useFakeTimers({
+      toFake: ["Date"],
+      now: new Date("2026-12-23T03:00:00Z"),
+    });
     for (const m of [push, replace, list]) m.mockReset();
     classList = [mk("a1", "중등 A"), mk("b2", "고등 B")];
     search = new URLSearchParams();
     list.mockResolvedValue([]);
   });
-
-  it("falls back to the first class for an unknown ?class=", async () => {
-    search = new URLSearchParams("class=zzz");
-    setup();
-    await waitFor(() =>
-      expect(replace).toHaveBeenCalledWith("/admin/sessions?class=a1"),
-    );
+  afterEach(() => {
+    vi.useRealTimers();
   });
 
-  it("shows the empty state and links the add button to the class", async () => {
-    search = new URLSearchParams("class=b2");
+  it("shows this month by default and moves with the arrows", async () => {
     const user = setup();
-    expect(
-      await screen.findByText(
-        "아직 수업이 없어요. 수업 추가를 눌러 수업일지를 써 주세요.",
-      ),
-    ).toBeInTheDocument();
-    expect(list).toHaveBeenCalledWith("b2");
-    await user.click(screen.getByRole("button", { name: /수업 추가/ }));
-    expect(push).toHaveBeenCalledWith("/admin/sessions/new?class=b2");
+    expect(await screen.findByText("기록 없음")).toBeInTheDocument();
+    expect(screen.getByText("2026년 12월")).toBeInTheDocument();
+    expect(list).toHaveBeenCalledWith("2026-12");
+    await user.click(screen.getByRole("button", { name: "이전 달" }));
+    expect(replace).toHaveBeenCalledWith("/admin/sessions?month=2026-11");
   });
 
-  it("opens a row on Enter and formats the cells", async () => {
-    search = new URLSearchParams("class=a1");
+  it("lists the chosen month by class and opens a row on Enter", async () => {
+    search = new URLSearchParams("month=2026-11");
     list.mockResolvedValue([
       {
         id: "s1",
-        classId: "a1",
+        classId: "b2",
         date: "2026-11-04",
-        summary: "분수",
-        homework: null,
-        homeworkDue: "2026-11-09",
+        book: { ...none, word: "단어장" },
+        content: { ...none, grammar: "분수" },
+        homework: none,
+        parentComment: null,
       },
     ]);
     const user = setup();
     expect(await screen.findByText("11/4 (수)")).toBeInTheDocument();
-    expect(screen.getByText("11/9")).toBeInTheDocument();
+    expect(list).toHaveBeenCalledWith("2026-11");
+    expect(screen.getByRole("heading", { name: "고등 B" })).toBeInTheDocument();
+    expect(screen.queryByRole("heading", { name: "중등 A" })).toBeNull();
+    expect(screen.getByText("단어장")).toBeInTheDocument();
     expect(screen.getByText("-")).toBeInTheDocument();
     screen.getByRole("row", { name: /분수/ }).focus();
     await user.keyboard("{Enter}");
     expect(push).toHaveBeenCalledWith("/admin/sessions/edit?id=s1");
   });
 
-  it("asks to create a class first when there are none", () => {
+  it("offers to add a class when there are none", async () => {
     classList = [];
     setup();
-    expect(screen.getByText("먼저 반을 만들어 주세요.")).toBeInTheDocument();
-    expect(screen.getByRole("link", { name: "반 추가" })).toHaveAttribute(
-      "href",
-      "/admin/classes/new",
-    );
+    expect(
+      await screen.findByRole("link", { name: "반 추가" }),
+    ).toHaveAttribute("href", "/admin/classes/new");
   });
 });

@@ -1,7 +1,7 @@
 import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
-import { StatusChip, nextAttendance, nextHomework } from "./StatusChip";
+import { StatusChip } from "./StatusChip";
 
 describe("StatusChip", () => {
   it("renders text and an icon together (never color alone)", () => {
@@ -59,20 +59,5 @@ describe("StatusChip", () => {
     const chip = container.firstElementChild!;
     expect(chip).not.toHaveAttribute("aria-label");
     expect(chip).toHaveTextContent("숙제 완료");
-  });
-});
-
-describe("status cycles", () => {
-  it("attendance cycles none→present→late→absent→makeup→none", () => {
-    expect(nextAttendance("none")).toBe("present");
-    expect(nextAttendance("present")).toBe("late");
-    expect(nextAttendance("late")).toBe("absent");
-    expect(nextAttendance("absent")).toBe("makeup");
-    expect(nextAttendance("makeup")).toBe("none");
-  });
-  it("homework cycles none→done→missing→none", () => {
-    expect(nextHomework("none")).toBe("done");
-    expect(nextHomework("done")).toBe("missing");
-    expect(nextHomework("missing")).toBe("none");
   });
 });

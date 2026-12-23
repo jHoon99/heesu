@@ -19,9 +19,7 @@ export function MyScheduleCard({
   return (
     <Card title="수업 일정">
       {classes.length === 0 ? (
-        <p className="text-body text-text-muted">
-          아직 배정된 반이 없어요. 원장님께 반 배정을 부탁해 주세요.
-        </p>
+        <p className="text-body text-text-muted">배정된 반 없음</p>
       ) : (
         <ul className="flex flex-col gap-3">
           {classes.map((c) => {

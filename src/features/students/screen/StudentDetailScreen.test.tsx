@@ -22,13 +22,9 @@ vi.mock("next/navigation", () => ({
   useRouter: () => ({ push: vi.fn(), replace }),
   useSearchParams: () => search,
 }));
-let clinicItems: { status: "open" | "done" }[] = [];
-vi.mock("@/features/clinic", () => ({
+vi.mock("@/features/sessions", async (orig) => ({
+  ...(await orig<typeof import("@/features/sessions")>()),
   StudentLessonsTab: () => <h2>수업 일지 탭</h2>,
-  StudentClinicTab: () => <h2>클리닉 탭</h2>,
-  useStudentClinic: () => ({ data: clinicItems }),
-  openCount: (items: { status: string }[]) =>
-    items.filter((i) => i.status === "open").length,
 }));
 vi.mock("@/features/test-records", () => ({
   StudentTestsTab: () => <h2>테스트 탭</h2>,
@@ -60,7 +56,8 @@ let recordsResult: { isPending: boolean; isError: boolean; data?: unknown[] } =
     isError: false,
     data: [],
   };
-vi.mock("@/features/attendance", () => ({
+vi.mock("@/features/attendance", async (orig) => ({
+  ...(await orig<typeof import("@/features/attendance")>()),
   useStudentRecords: () => recordsResult,
 }));
 vi.mock("@/features/points", () => ({
@@ -125,7 +122,6 @@ describe("StudentDetailScreen", () => {
   beforeEach(() => {
     vi.resetAllMocks();
     search = new URLSearchParams(`id=${UUID}`);
-    clinicItems = [];
     recordsResult = { isPending: false, isError: false, data: [] };
     get.mockResolvedValue(student);
     getPriv.mockResolvedValue(null);
@@ -159,7 +155,6 @@ describe("StudentDetailScreen", () => {
       "출결",
       "수업 일지",
       "테스트",
-      "클리닉",
       "상담",
       "수납",
     ]);
@@ -215,9 +210,8 @@ describe("StudentDetailScreen", () => {
     ["payments", "수납 기록"],
     ["lessons", "수업 일지 탭"],
     ["tests", "테스트 탭"],
-    ["clinic", "클리닉 탭"],
     ["counsel", "상담 탭"],
-    ["attendance", "최근 출결·숙제"],
+    ["attendance", "출결·숙제"],
   ])("tab=%s shows %s", async (tab, heading) => {
     search = new URLSearchParams(`id=${UUID}&tab=${tab}`);
     setup();
@@ -235,14 +229,6 @@ describe("StudentDetailScreen", () => {
     ).toBeInTheDocument();
   });
 
-  it("shows the open clinic count on the tab", async () => {
-    clinicItems = [{ status: "open" }, { status: "open" }, { status: "done" }];
-    setup();
-    expect(
-      await screen.findByRole("tab", { name: /^클리닉\s*2$/ }),
-    ).toBeInTheDocument();
-  });
-
   it("hides link creation for a student who left", async () => {
     get.mockResolvedValue({ ...student, status: "left" });
     setup();
@@ -251,7 +237,18 @@ describe("StudentDetailScreen", () => {
     ).toBeInTheDocument();
   });
 
-  it("shows recent records with status chips", async () => {
+  it("shows the month's records as one table row per session", async () => {
+    const grades = {
+      word: "pass",
+      wordAttempt: 2,
+      grammar: "o",
+      reading: "tri",
+      exam: null,
+      homeworkGrade: "B",
+      homeworkText: null,
+      attitudeGrade: "A",
+      attitudeText: null,
+    };
     recordsResult = {
       isPending: false,
       isError: false,
@@ -261,37 +258,50 @@ describe("StudentDetailScreen", () => {
           date: "2026-11-04",
           className: "중등 기초반",
           att: "present",
-          hw: "missing",
-          submittedAt: "2026-11-04T06:30:00Z",
-        },
-        {
-          sessionId: "b",
-          date: "2026-10-28",
-          className: "중등 기초반",
-          att: "late",
-          hw: "done",
+          grades,
           submittedAt: null,
         },
       ],
     };
     search = new URLSearchParams(`id=${UUID}&tab=attendance`);
     setup();
-    await screen.findByRole("heading", { name: "최근 출결·숙제" });
+    await screen.findByRole("heading", { name: "출결·숙제" });
+    expect(
+      screen.getAllByRole("columnheader").map((h) => h.textContent),
+    ).toEqual([
+      "날짜",
+      "반",
+      "출결",
+      "단어",
+      "문법",
+      "독해",
+      "내신",
+      "과제",
+      "태도",
+    ]);
     const row = screen.getByText("11/4").closest("tr") as HTMLElement;
-    expect(within(row).getByText("중등 기초반")).toBeInTheDocument();
-    expect(within(row).getByText("출석")).toBeInTheDocument();
-    expect(within(row).getByText("미완료")).toBeInTheDocument();
-    expect(within(row).getByText("제출 15:30")).toBeInTheDocument();
-    expect(screen.getAllByText(/^제출 /)).toHaveLength(1);
-    expect(row.closest("table")!.querySelectorAll("tr")).toHaveLength(3);
+    expect(
+      within(row)
+        .getAllByRole("cell")
+        .map((c) => c.textContent),
+    ).toEqual([
+      "11/4",
+      "중등 기초반",
+      "출석",
+      "2차 통과",
+      "O",
+      "△",
+      "-",
+      "B",
+      "A",
+    ]);
+    expect(screen.getByRole("button", { name: "이전 달" })).toBeInTheDocument();
   });
 
-  it("shows the empty text when there are no records", async () => {
+  it("says 기록 없음 when the month has no records", async () => {
     search = new URLSearchParams(`id=${UUID}&tab=attendance`);
     setup();
-    expect(
-      await screen.findByText("아직 수업 기록이 없어요."),
-    ).toBeInTheDocument();
+    expect(await screen.findByText("기록 없음")).toBeInTheDocument();
   });
 
   it("puts 포인트 내역 in the 출결 tab", async () => {

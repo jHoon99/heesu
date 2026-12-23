@@ -207,6 +207,20 @@ isOneToOne: false
       referencedColumns: ["id"]
     }
                   ]
+                },"grade_phrases": {
+                  Row: {
+                    "grade": Database["public"]['Enums']["grade_letter"],"id": string,"kind": Database["public"]['Enums']["grade_phrase_kind"],"text": string,"used_at": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "grade": Database["public"]['Enums']["grade_letter"],"id"?: string,"kind": Database["public"]['Enums']["grade_phrase_kind"],"text": string,"used_at"?: string
+                  }
+                  Update: {
+                    "grade"?: Database["public"]['Enums']["grade_letter"],"id"?: string,"kind"?: Database["public"]['Enums']["grade_phrase_kind"],"text"?: string,"used_at"?: string
+                  }
+                  Relationships: [
+                    
+                  ]
                 },"guardian_tokens": {
                   Row: {
                     "created_at": string,"expires_at": string,"id": string,"revoked_at": string | null,"student_id": string,"token_hash": string
@@ -265,16 +279,48 @@ isOneToOne: false
       referencedColumns: ["id"]
     }
                   ]
-                },"lesson_notes": {
+                },"homework_grades": {
                   Row: {
-                    "created_at": string,"needs_concept_review": boolean,"needs_word_retest": boolean,"note": string | null,"session_id": string,"student_id": string,"updated_at": string
+                    "attitude_grade": Database["public"]['Enums']["grade_letter"] | null,"attitude_text": string | null,"created_at": string,"exam": Database["public"]['Enums']["homework_mark"] | null,"grammar": Database["public"]['Enums']["homework_mark"] | null,"homework_grade": Database["public"]['Enums']["grade_letter"] | null,"homework_text": string | null,"reading": Database["public"]['Enums']["homework_mark"] | null,"session_id": string,"student_id": string,"updated_at": string,"word": Database["public"]['Enums']["word_result"] | null,"word_attempt": number | null
                   }
                   ComputedFields: never
                   Insert: {
-                    "created_at"?: string,"needs_concept_review"?: boolean,"needs_word_retest"?: boolean,"note"?: string | null,"session_id": string,"student_id": string,"updated_at"?: string
+                    "attitude_grade"?: Database["public"]['Enums']["grade_letter"] | null,"attitude_text"?: string | null,"created_at"?: string,"exam"?: Database["public"]['Enums']["homework_mark"] | null,"grammar"?: Database["public"]['Enums']["homework_mark"] | null,"homework_grade"?: Database["public"]['Enums']["grade_letter"] | null,"homework_text"?: string | null,"reading"?: Database["public"]['Enums']["homework_mark"] | null,"session_id": string,"student_id": string,"updated_at"?: string,"word"?: Database["public"]['Enums']["word_result"] | null,"word_attempt"?: number | null
                   }
                   Update: {
-                    "created_at"?: string,"needs_concept_review"?: boolean,"needs_word_retest"?: boolean,"note"?: string | null,"session_id"?: string,"student_id"?: string,"updated_at"?: string
+                    "attitude_grade"?: Database["public"]['Enums']["grade_letter"] | null,"attitude_text"?: string | null,"created_at"?: string,"exam"?: Database["public"]['Enums']["homework_mark"] | null,"grammar"?: Database["public"]['Enums']["homework_mark"] | null,"homework_grade"?: Database["public"]['Enums']["grade_letter"] | null,"homework_text"?: string | null,"reading"?: Database["public"]['Enums']["homework_mark"] | null,"session_id"?: string,"student_id"?: string,"updated_at"?: string,"word"?: Database["public"]['Enums']["word_result"] | null,"word_attempt"?: number | null
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "homework_grades_session_id_fkey"
+      columns: ["session_id"]
+isOneToOne: false
+      referencedRelation: "sessions"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "homework_grades_student_id_fkey"
+      columns: ["student_id"]
+isOneToOne: false
+      referencedRelation: "student_point_totals"
+      referencedColumns: ["student_id"]
+    },{
+      foreignKeyName: "homework_grades_student_id_fkey"
+      columns: ["student_id"]
+isOneToOne: false
+      referencedRelation: "students"
+      referencedColumns: ["id"]
+    }
+                  ]
+                },"lesson_notes": {
+                  Row: {
+                    "created_at": string,"note": string | null,"session_id": string,"student_id": string,"updated_at": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "created_at"?: string,"note"?: string | null,"session_id": string,"student_id": string,"updated_at"?: string
+                  }
+                  Update: {
+                    "created_at"?: string,"note"?: string | null,"session_id"?: string,"student_id"?: string,"updated_at"?: string
                   }
                   Relationships: [
                     {
@@ -415,14 +461,14 @@ isOneToOne: false
                   ]
                 },"sessions": {
                   Row: {
-                    "class_id": string,"created_at": string,"date": string,"homework": string | null,"homework_due": string | null,"id": string,"summary": string | null,"updated_at": string
+                    "book_grammar": string | null,"book_reading": string | null,"book_word": string | null,"class_id": string,"content_grammar": string | null,"content_reading": string | null,"content_word": string | null,"created_at": string,"date": string,"homework_grammar": string | null,"homework_reading": string | null,"homework_word": string | null,"id": string,"parent_comment": string | null,"updated_at": string
                   }
                   ComputedFields: never
                   Insert: {
-                    "class_id": string,"created_at"?: string,"date": string,"homework"?: string | null,"homework_due"?: string | null,"id"?: string,"summary"?: string | null,"updated_at"?: string
+                    "book_grammar"?: string | null,"book_reading"?: string | null,"book_word"?: string | null,"class_id": string,"content_grammar"?: string | null,"content_reading"?: string | null,"content_word"?: string | null,"created_at"?: string,"date": string,"homework_grammar"?: string | null,"homework_reading"?: string | null,"homework_word"?: string | null,"id"?: string,"parent_comment"?: string | null,"updated_at"?: string
                   }
                   Update: {
-                    "class_id"?: string,"created_at"?: string,"date"?: string,"homework"?: string | null,"homework_due"?: string | null,"id"?: string,"summary"?: string | null,"updated_at"?: string
+                    "book_grammar"?: string | null,"book_reading"?: string | null,"book_word"?: string | null,"class_id"?: string,"content_grammar"?: string | null,"content_reading"?: string | null,"content_word"?: string | null,"created_at"?: string,"date"?: string,"homework_grammar"?: string | null,"homework_reading"?: string | null,"homework_word"?: string | null,"id"?: string,"parent_comment"?: string | null,"updated_at"?: string
                   }
                   Relationships: [
                     {
@@ -668,7 +714,7 @@ isOneToOne: false
                            }
           }
           Enums: {
-            "attendance_status": "none"|"present"|"late"|"absent"|"makeup","class_level": "middle"|"high","clinic_kind": "word_retest"|"concept_review","clinic_status": "open"|"done","consent_method": "written"|"phone"|"kakao","consultation_status": "new"|"contacted"|"enrolled"|"on_hold","counsel_method": "in_person"|"phone"|"kakao","counsel_party": "guardian"|"student","homework_status": "none"|"done"|"missing","school_grade": "중1"|"중2"|"중3"|"고1"|"고2"|"고3","student_status": "active"|"paused"|"left","test_kind": "word"|"grammar"
+            "attendance_status": "none"|"present"|"late"|"absent"|"makeup","class_level": "middle"|"high","clinic_kind": "word_retest"|"concept_review","clinic_status": "open"|"done","consent_method": "written"|"phone"|"kakao","consultation_status": "new"|"contacted"|"enrolled"|"on_hold","counsel_method": "in_person"|"phone"|"kakao","counsel_party": "guardian"|"student","grade_letter": "A"|"B"|"C"|"F","grade_phrase_kind": "homework"|"attitude","homework_mark": "o"|"tri"|"x","homework_status": "none"|"done"|"missing","school_grade": "중1"|"중2"|"중3"|"고1"|"고2"|"고3","student_status": "active"|"paused"|"left","test_kind": "word"|"grammar","word_result": "pass"|"fail"
           }
           CompositeTypes: {
             [_ in never]: never
@@ -784,7 +830,7 @@ export type CompositeTypes<
 export const Constants = {
   "public": {
           Enums: {
-            "attendance_status": ["none", "present", "late", "absent", "makeup"],"class_level": ["middle", "high"],"clinic_kind": ["word_retest", "concept_review"],"clinic_status": ["open", "done"],"consent_method": ["written", "phone", "kakao"],"consultation_status": ["new", "contacted", "enrolled", "on_hold"],"counsel_method": ["in_person", "phone", "kakao"],"counsel_party": ["guardian", "student"],"homework_status": ["none", "done", "missing"],"school_grade": ["중1", "중2", "중3", "고1", "고2", "고3"],"student_status": ["active", "paused", "left"],"test_kind": ["word", "grammar"]
+            "attendance_status": ["none", "present", "late", "absent", "makeup"],"class_level": ["middle", "high"],"clinic_kind": ["word_retest", "concept_review"],"clinic_status": ["open", "done"],"consent_method": ["written", "phone", "kakao"],"consultation_status": ["new", "contacted", "enrolled", "on_hold"],"counsel_method": ["in_person", "phone", "kakao"],"counsel_party": ["guardian", "student"],"grade_letter": ["A", "B", "C", "F"],"grade_phrase_kind": ["homework", "attitude"],"homework_mark": ["o", "tri", "x"],"homework_status": ["none", "done", "missing"],"school_grade": ["중1", "중2", "중3", "고1", "고2", "고3"],"student_status": ["active", "paused", "left"],"test_kind": ["word", "grammar"],"word_result": ["pass", "fail"]
           }
         }
 } as const

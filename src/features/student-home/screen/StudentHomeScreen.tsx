@@ -5,10 +5,8 @@ import { UserRound } from "lucide-react";
 import { buttonVariants } from "@/design-system";
 import { useMyStudent } from "@/features/auth";
 import { TodayHomeworkCard } from "@/features/homework";
-import { NewVideoCard } from "@/features/videos";
 import { useMyProfile } from "@/features/student-shell";
 import { MyScheduleCard } from "../components/MyScheduleCard";
-import { PointsCard } from "../components/PointsCard";
 import { formatTodayLabel, greeting } from "../model/greeting";
 
 export function StudentHomeScreen() {
@@ -40,8 +38,6 @@ export function StudentHomeScreen() {
             <MyScheduleCard classes={profile.data.classes} />
           ) : null}
           <TodayHomeworkCard studentId={studentId} />
-          <PointsCard studentId={studentId} />
-          <NewVideoCard studentId={studentId} />
         </>
       ) : null}
     </div>

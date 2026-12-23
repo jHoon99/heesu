@@ -6,10 +6,14 @@ import { useState } from "react";
 import { Card, buttonVariants, useToast } from "@/design-system";
 import { classifyError } from "@/core/supabase/error";
 import { saveErrorMessage } from "@/core/supabase/saveNotApplied";
-import { SessionNotesCard } from "@/features/clinic";
 import { useClasses } from "@/features/classes";
 import { SessionForm } from "../components/SessionForm";
-import { toLocalDateKey, type SessionFormOutput } from "../model/sessions";
+import { SessionNotesCard } from "../components/SessionNotesCard";
+import {
+  toLocalDateKey,
+  type SessionFormOutput,
+  type Trio,
+} from "../model/sessions";
 import { useSaveSession, useSession } from "../state/useSessions";
 
 const UUID_RE =
@@ -17,6 +21,12 @@ const UUID_RE =
 const DUPLICATE_MESSAGE =
   "이 반은 그 날짜에 이미 수업이 있어요. 목록에서 그 날짜를 열어 고쳐 주세요.";
 const LIST_PATH = "/admin/sessions";
+
+const blank = (t: Trio | undefined) => ({
+  word: t?.word ?? "",
+  grammar: t?.grammar ?? "",
+  reading: t?.reading ?? "",
+});
 
 function isDuplicate(error: unknown): boolean {
   return (
@@ -66,20 +76,15 @@ export function SessionFormScreen({ mode }: { mode: "new" | "edit" }) {
     setDateError(undefined);
     try {
       await save.mutateAsync({ id, classId, input });
-      toast.show({ tone: "success", message: "수업일지를 저장했어요." });
-      router.push(`${LIST_PATH}?class=${encodeURIComponent(classId)}`);
+      toast.show({ tone: "success", message: "저장했어요." });
+      router.push(`${LIST_PATH}?month=${input.date.slice(0, 7)}`);
     } catch (e) {
       if (isDuplicate(e)) setDateError(DUPLICATE_MESSAGE);
       else setError(saveErrorMessage(e));
     }
   }
 
-  const cancel = (classId: string | null) =>
-    router.push(
-      classId === null
-        ? LIST_PATH
-        : `${LIST_PATH}?class=${encodeURIComponent(classId)}`,
-    );
+  const cancel = () => router.push(LIST_PATH);
 
   let body;
   if (mode === "edit" && id === null) {
@@ -107,7 +112,7 @@ export function SessionFormScreen({ mode }: { mode: "new" | "edit" }) {
     const preset =
       session?.classId ?? list.find((c) => c.id === wanted)?.id ?? "";
     body = (
-      <Card tone="raised" className="max-w-[640px]">
+      <Card tone="raised" className="max-w-[960px]">
         {error ? (
           <p
             role="alert"
@@ -122,14 +127,15 @@ export function SessionFormScreen({ mode }: { mode: "new" | "edit" }) {
           initial={{
             classId: preset,
             date: session?.date ?? toLocalDateKey(new Date()),
-            summary: session?.summary ?? "",
-            homework: session?.homework ?? "",
-            homeworkDue: session?.homeworkDue ?? "",
+            book: blank(session?.book),
+            content: blank(session?.content),
+            homework: blank(session?.homework),
+            parentComment: session?.parentComment ?? "",
           }}
           busy={save.isPending}
           dateError={dateError}
           onSubmit={onSubmit}
-          onCancel={() => cancel(preset === "" ? null : preset)}
+          onCancel={cancel}
         />
       </Card>
     );

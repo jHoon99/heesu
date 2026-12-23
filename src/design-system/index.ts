@@ -12,21 +12,20 @@ export { Card, type CardProps } from "./components/Card/Card";
 export { Badge, type BadgeProps } from "./components/Badge/Badge";
 export {
   StatusChip,
-  nextAttendance,
-  nextHomework,
   type Attendance,
   type Homework,
   type StatusChipProps,
 } from "./components/StatusChip/StatusChip";
 export {
-  AttendanceTable,
-  AttendanceTableLegend,
-  summarizeAttendanceRow,
-  formatSubmittedAt,
-  type AttendanceTableProps,
-  type AttendanceRecords,
-  type AttendanceCell,
-} from "./components/AttendanceTable/AttendanceTable";
+  Segmented,
+  type SegmentedProps,
+} from "./components/Segmented/Segmented";
+export {
+  MonthNav,
+  shiftMonth,
+  formatMonth,
+  type MonthNavProps,
+} from "./components/MonthNav/MonthNav";
 export { Toast, type ToastProps } from "./components/Toast/Toast";
 export {
   ToastProvider,

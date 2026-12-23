@@ -13,25 +13,6 @@ import { cn } from "../../cn";
 export type Attendance = "none" | "present" | "late" | "absent" | "makeup";
 export type Homework = "none" | "done" | "missing";
 
-const ATTENDANCE_ORDER: Attendance[] = [
-  "none",
-  "present",
-  "late",
-  "absent",
-  "makeup",
-];
-const HOMEWORK_ORDER: Homework[] = ["none", "done", "missing"];
-
-export function nextAttendance(a: Attendance): Attendance {
-  const i = ATTENDANCE_ORDER.indexOf(a);
-  return ATTENDANCE_ORDER[(i + 1) % ATTENDANCE_ORDER.length] ?? "none";
-}
-
-export function nextHomework(h: Homework): Homework {
-  const i = HOMEWORK_ORDER.indexOf(h);
-  return HOMEWORK_ORDER[(i + 1) % HOMEWORK_ORDER.length] ?? "none";
-}
-
 type Status = Attendance | Homework;
 
 const META: Record<Status, { text: string; icon: LucideIcon; tone: string }> = {

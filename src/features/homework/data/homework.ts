@@ -10,7 +10,7 @@ import {
 } from "../model/homework";
 
 const SESSION_SELECT =
-  "id, class_id, date, homework, homework_due, classes(name)";
+  "id, class_id, date, homework_word, homework_grammar, homework_reading, classes(name)";
 
 export async function listMyHomework(
   studentId: string,
@@ -19,7 +19,9 @@ export async function listMyHomework(
   const sessionsRes = await supabase
     .from("sessions")
     .select(SESSION_SELECT)
-    .not("homework", "is", null)
+    .or(
+      "homework_word.not.is.null,homework_grammar.not.is.null,homework_reading.not.is.null",
+    )
     .lte("date", today)
     .order("date", { ascending: false })
     .limit(HOMEWORK_SESSION_LIMIT);
@@ -28,24 +30,10 @@ export async function listMyHomework(
 
   const checksRes = await supabase
     .from("homework_checks")
-    .select("session_id, status, submitted_at")
+    .select("session_id, submitted_at")
     .eq("student_id", studentId);
   if (checksRes.error) throw checksRes.error;
   const checks: HomeworkCheckRow[] = checksRes.data ?? [];
-
-  // 오래된 미완료는 최근 40개 밖에 있어도 보여요.
-  const loaded = new Set(sessions.map((s) => s.id));
-  const extraIds = checks
-    .filter((c) => c.status === "missing" && !loaded.has(c.session_id))
-    .map((c) => c.session_id);
-  if (extraIds.length > 0) {
-    const extraRes = await supabase
-      .from("sessions")
-      .select(SESSION_SELECT)
-      .in("id", extraIds);
-    if (extraRes.error) throw extraRes.error;
-    sessions.push(...(extraRes.data ?? []));
-  }
 
   const membersRes = await supabase
     .from("class_members")

@@ -2,111 +2,117 @@
 
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
-import { useEffect } from "react";
 import { Plus } from "lucide-react";
-import { Button, Card, Tabs, buttonVariants } from "@/design-system";
+import { Button, MonthNav, buttonVariants } from "@/design-system";
 import { classifyError } from "@/core/supabase/error";
 import { useClasses } from "@/features/classes";
-import { dayLabelOf, formatShortDate } from "../model/sessions";
-import { useClassSessions } from "../state/useSessions";
+import {
+  dayLabelOf,
+  formatShortDate,
+  parseMonth,
+  PART_LABELS,
+  PARTS,
+  toLocalDateKey,
+  type Session,
+  type Trio,
+} from "../model/sessions";
+import { useMonthSessions } from "../state/useSessions";
 
-const HEADERS = ["날짜", "수업 내용", "숙제", "숙제 마감"];
-const sessionsPath = (classId: string) =>
-  `/admin/sessions?class=${encodeURIComponent(classId)}`;
+const HEADERS = ["날짜", "교재", "수업 내용", "숙제"];
+const monthPath = (month: string) =>
+  `/admin/sessions?month=${encodeURIComponent(month)}`;
 
-const Cell = ({ text }: { text: string | null }) => (
-  <td className="max-w-0 px-4">
-    <span className="block truncate">{text ?? "-"}</span>
-  </td>
+/** 채운 칸만 "VOCA day 1-3"처럼 한 줄씩. */
+function TrioCell({ value }: { value: Trio }) {
+  const lines = PARTS.filter((p) => (value[p] ?? "").trim() !== "");
+  return (
+    <td className="px-3 py-2 align-top">
+      {lines.length === 0 ? (
+        <span className="text-text-subtle">-</span>
+      ) : (
+        lines.map((p) => (
+          <p key={p} className="truncate">
+            <span className="mr-2 text-caption text-text-muted">
+              {PART_LABELS[p]}
+            </span>
+            {value[p]}
+          </p>
+        ))
+      )}
+    </td>
+  );
+}
+
+const Alert = ({ error }: { error: unknown }) => (
+  <p
+    role="alert"
+    className="rounded-md bg-danger-50 px-3 py-2 text-body-sm text-danger-700"
+  >
+    {classifyError(error).message}
+  </p>
 );
 
 export function SessionListScreen() {
   const router = useRouter();
-  const wanted = useSearchParams().get("class");
+  const month = parseMonth(
+    useSearchParams().get("month"),
+    toLocalDateKey(new Date()),
+  );
   const classes = useClasses();
-  const list = classes.data ?? [];
-  const known = list.find((c) => c.id === wanted);
-  const selected = known ?? list[0];
-  const sessions = useClassSessions(selected?.id ?? null);
-  const rows = sessions.data ?? [];
-
-  useEffect(() => {
-    if (wanted !== null && selected && !known) {
-      router.replace(sessionsPath(selected.id));
-    }
-  }, [wanted, selected, known, router]);
+  const sessions = useMonthSessions(month);
 
   const open = (id: string) =>
     router.push(`/admin/sessions/edit?id=${encodeURIComponent(id)}`);
 
   let body;
   if (classes.isError && classes.data === undefined) {
-    body = (
-      <p
-        role="alert"
-        className="rounded-md bg-danger-50 px-3 py-2 text-body-sm text-danger-700"
-      >
-        {classifyError(classes.error).message}
-      </p>
-    );
-  } else if (classes.isPending) {
+    body = <Alert error={classes.error} />;
+  } else if (sessions.isError && sessions.data === undefined) {
+    body = <Alert error={sessions.error} />;
+  } else if (classes.isPending || sessions.isPending) {
     body = (
       <p role="status" className="text-body text-text-muted">
         불러오는 중이에요.
       </p>
     );
-  } else if (!selected) {
+  } else if (classes.data.length === 0) {
     body = (
-      <Card tone="raised">
-        <p className="text-body text-text-muted">먼저 반을 만들어 주세요.</p>
-        <Link
-          href="/admin/classes/new"
-          className={`${buttonVariants({ variant: "secondary", size: "md" })} mt-4`}
-        >
-          반 추가
-        </Link>
-      </Card>
+      <Link
+        href="/admin/classes/new"
+        className={`${buttonVariants({ variant: "secondary", size: "md" })} self-start`}
+      >
+        반 추가
+      </Link>
     );
+  } else if (sessions.data.length === 0) {
+    body = <p className="text-body text-text-muted">기록 없음</p>;
   } else {
-    body = (
-      <>
-        <Tabs
-          ariaLabel="반"
-          items={list.map((c) => ({ value: c.id, label: c.name }))}
-          value={selected.id}
-          onChange={(id) => router.replace(sessionsPath(id))}
-        />
-        {sessions.isError && sessions.data === undefined ? (
-          <p
-            role="alert"
-            className="rounded-md bg-danger-50 px-3 py-2 text-body-sm text-danger-700"
-          >
-            {classifyError(sessions.error).message}
-          </p>
-        ) : sessions.isPending ? (
-          <p role="status" className="text-body text-text-muted">
-            불러오는 중이에요.
-          </p>
-        ) : rows.length === 0 ? (
-          <Card tone="raised">
-            <p className="text-body text-text-muted">
-              아직 수업이 없어요. 수업 추가를 눌러 수업일지를 써 주세요.
-            </p>
-          </Card>
-        ) : (
+    const byClass = new Map<string, Session[]>();
+    for (const s of sessions.data) {
+      byClass.set(s.classId, [...(byClass.get(s.classId) ?? []), s]);
+    }
+    body = classes.data
+      .filter((c) => byClass.has(c.id))
+      .map((c) => (
+        <section key={c.id} className="flex flex-col gap-2">
+          <h2 className="text-h3 text-text">{c.name}</h2>
           <div className="overflow-x-auto rounded-lg border border-border bg-bg-surface-raised">
-            <table className="w-full table-fixed text-left text-table">
+            <table className="w-full min-w-[720px] table-fixed text-left text-table">
               <thead>
                 <tr className="h-10 border-b border-border text-text-muted">
-                  {HEADERS.map((h) => (
-                    <th key={h} scope="col" className="px-4 font-medium">
+                  {HEADERS.map((h, i) => (
+                    <th
+                      key={h}
+                      scope="col"
+                      className={`px-3 font-medium ${i === 0 ? "w-24" : ""}`}
+                    >
                       {h}
                     </th>
                   ))}
                 </tr>
               </thead>
               <tbody>
-                {rows.map((s) => (
+                {(byClass.get(c.id) ?? []).map((s) => (
                   <tr
                     key={s.id}
                     tabIndex={0}
@@ -114,43 +120,40 @@ export function SessionListScreen() {
                     onKeyDown={(e) => {
                       if (e.key === "Enter") open(s.id);
                     }}
-                    className="h-10 cursor-pointer border-b border-border text-text last:border-b-0 hover:bg-bg-subtle focus-visible:bg-bg-subtle"
+                    className="cursor-pointer border-b border-border text-text last:border-b-0 hover:bg-bg-subtle focus-visible:bg-bg-subtle"
                   >
-                    <td className="px-4">
+                    <td className="px-3 py-2 align-top whitespace-nowrap">
                       {formatShortDate(s.date)} ({dayLabelOf(s.date)})
                     </td>
-                    <Cell text={s.summary} />
-                    <Cell text={s.homework} />
-                    <td className="px-4">
-                      {s.homeworkDue ? formatShortDate(s.homeworkDue) : "-"}
-                    </td>
+                    <TrioCell value={s.book} />
+                    <TrioCell value={s.content} />
+                    <TrioCell value={s.homework} />
                   </tr>
                 ))}
               </tbody>
             </table>
           </div>
-        )}
-      </>
-    );
+        </section>
+      ));
   }
 
   return (
     <div className="flex flex-col gap-4">
-      <div className="flex items-center justify-between">
+      <div className="flex flex-wrap items-center justify-between gap-3">
         <h1 className="font-serif text-h2 text-text">수업일지</h1>
-        <Button
-          size="md"
-          icon={Plus}
-          onClick={() =>
-            router.push(
-              selected
-                ? `/admin/sessions/new?class=${encodeURIComponent(selected.id)}`
-                : "/admin/sessions/new",
-            )
-          }
-        >
-          수업 추가
-        </Button>
+        <div className="flex items-center gap-3">
+          <MonthNav
+            value={month}
+            onChange={(m) => router.replace(monthPath(m))}
+          />
+          <Button
+            size="md"
+            icon={Plus}
+            onClick={() => router.push("/admin/sessions/new")}
+          >
+            수업 추가
+          </Button>
+        </div>
       </div>
       {body}
     </div>

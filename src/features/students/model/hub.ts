@@ -1,10 +1,9 @@
-/** 학생 허브 탭: 원장 그림 순서 그대로. 주소의 `tab=` 값이에요. */
+/** 학생 허브 탭. 주소의 `tab=` 값이에요. */
 export const HUB_TABS = [
   { value: "info", label: "기본 정보" },
   { value: "attendance", label: "출결" },
   { value: "lessons", label: "수업 일지" },
   { value: "tests", label: "테스트" },
-  { value: "clinic", label: "클리닉" },
   { value: "counsel", label: "상담" },
   { value: "payments", label: "수납" },
 ] as const;

@@ -1,33 +1,69 @@
 "use client";
 
-import { useQueryClient } from "@tanstack/react-query";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
-import { useEffect, type ReactNode } from "react";
-import { Plus } from "lucide-react";
+import { useEffect, useState, type ReactNode } from "react";
+import { FileText, Plus } from "lucide-react";
 import { classifyError } from "@/core/supabase/error";
 import { saveErrorMessage } from "@/core/supabase/saveNotApplied";
+import { CONTROL_CHAR_MESSAGE, hasControlChars } from "@/core/text";
 import {
-  AttendanceTable,
   Button,
-  Card,
+  Input,
+  Segmented,
+  Select,
   Tabs,
   buttonVariants,
   useToast,
 } from "@/design-system";
 import { useClasses } from "@/features/classes";
+import { buildNotice, joinNotices } from "@/features/guardian";
 import {
-  nextScheduleDate,
+  dayLabelOf,
+  formatShortDate,
   toLocalDateKey,
+  useClassSessions,
   useStartSession,
 } from "@/features/sessions";
-import { toTableDates } from "../model/board";
-import { attendanceKeys, useBoard, useSetCell } from "../state/useBoard";
+import { useSiteContent } from "@/features/site-content";
+import { AttendanceCell } from "../components/AttendanceCell";
+import { GradeCell } from "../components/GradeCell";
+import { NoticeModal, useCopy } from "../components/NoticeModal";
+import {
+  formatSubmittedAt,
+  MARK_OPTIONS,
+  nextAttempt,
+  normalizeGrades,
+  WORD_OPTIONS,
+  type Grades,
+  type Grid,
+  type GridRow,
+  type RowPatch,
+} from "../model/grid";
+import {
+  useDeletePhrase,
+  useGrid,
+  usePhrases,
+  useSaveRow,
+} from "../state/useGrid";
 
-const attendancePath = (classId: string) =>
-  `/admin/attendance?class=${encodeURIComponent(classId)}`;
-const sessionsPath = (classId: string) =>
-  `/admin/sessions?class=${encodeURIComponent(classId)}`;
+const path = (classId: string, sessionId?: string) =>
+  `/admin/attendance?class=${encodeURIComponent(classId)}${
+    sessionId ? `&session=${encodeURIComponent(sessionId)}` : ""
+  }`;
+
+const HEADERS = [
+  "이름",
+  "출결",
+  "단어",
+  "문법",
+  "독해",
+  "내신",
+  "과제 수행",
+  "수업 태도",
+  "메모",
+  "안내문",
+];
 
 const Alert = ({ error }: { error: unknown }) => (
   <p
@@ -45,63 +81,272 @@ const Loading = () => (
 );
 
 const Empty = ({ children }: { children: ReactNode }) => (
-  <Card tone="raised">
-    <p className="text-body text-text-muted">{children}</p>
-  </Card>
+  <p className="text-body text-text-muted">{children}</p>
 );
+
+function noticeOf(grid: Grid, row: GridRow, academyName: string): string {
+  return buildNotice({
+    academyName,
+    date: grid.session.date,
+    studentName: row.name,
+    word: row.grades.word,
+    wordAttempt: row.grades.wordAttempt,
+    homeworkGrade: row.grades.homeworkGrade,
+    homeworkText: row.grades.homeworkText,
+    attitudeGrade: row.grades.attitudeGrade,
+    attitudeText: row.grades.attitudeText,
+    homework: grid.session.homework,
+    parentComment: grid.session.parentComment,
+  });
+}
+
+/** 원장만 보는 한 줄 메모. 칸을 벗어나면 저장해요. 저장된 값이 바뀌면 key로 새로 그려요. */
+function MemoCell({
+  name,
+  value,
+  onSave,
+}: {
+  name: string;
+  value: string | null;
+  onSave: (note: string | null) => void;
+}) {
+  const [draft, setDraft] = useState(value ?? "");
+  const [error, setError] = useState<string | null>(null);
+  return (
+    <Input
+      size="md"
+      className="h-7 px-2 text-caption"
+      aria-label={`${name} 메모`}
+      maxLength={1000}
+      value={draft}
+      error={error ?? undefined}
+      onChange={(e) => setDraft(e.target.value)}
+      onBlur={() => {
+        const next = draft.trim();
+        if (hasControlChars(next)) {
+          setError(CONTROL_CHAR_MESSAGE);
+          return;
+        }
+        setError(null);
+        if (next !== (value ?? "")) onSave(next === "" ? null : next);
+      }}
+      onKeyDown={(e) => {
+        if (e.key === "Enter") e.currentTarget.blur();
+      }}
+    />
+  );
+}
+
+function GridTable({
+  grid,
+  onNotice,
+}: {
+  grid: Grid;
+  onNotice: (row: GridRow) => void;
+}) {
+  const save = useSaveRow(grid.session.id);
+  const phrases = usePhrases().data ?? [];
+  const deletePhrase = useDeletePhrase();
+
+  return (
+    <div className="overflow-x-auto rounded-lg border border-border bg-bg-surface-raised">
+      <table className="w-full min-w-[980px] border-collapse text-table">
+        <thead>
+          <tr className="h-10 border-b border-border text-left text-caption text-text-muted">
+            {HEADERS.map((h) => (
+              <th key={h} scope="col" className="px-2 font-medium">
+                {h}
+              </th>
+            ))}
+          </tr>
+        </thead>
+        <tbody>
+          {grid.rows.map((row) => {
+            const put = (patch: RowPatch, previous: RowPatch) =>
+              save.mutate({
+                studentId: row.studentId,
+                studentName: row.name,
+                patch,
+                previous,
+              });
+            const setGrades = (next: Partial<Grades>) =>
+              put(
+                { grades: normalizeGrades({ ...row.grades, ...next }) },
+                { grades: row.grades },
+              );
+            const g = row.grades;
+            return (
+              <tr
+                key={row.studentId}
+                className="border-b border-border align-top last:border-b-0"
+              >
+                <th
+                  scope="row"
+                  className="px-2 py-2 text-left font-normal whitespace-nowrap"
+                >
+                  <div className="text-text">{row.name}</div>
+                  <div className="text-caption text-text-muted">
+                    {row.grade}
+                  </div>
+                  {row.submittedAt ? (
+                    <div className="hs-num text-caption text-text-brand">
+                      제출 {formatSubmittedAt(row.submittedAt)}
+                    </div>
+                  ) : null}
+                </th>
+                <td className="px-2 py-2">
+                  <AttendanceCell
+                    name={row.name}
+                    value={row.att}
+                    onChange={(att) => put({ att }, { att: row.att })}
+                  />
+                </td>
+                <td className="px-2 py-2">
+                  <div className="flex flex-col items-start gap-1">
+                    <Segmented
+                      ariaLabel={`${row.name} 단어`}
+                      options={[...WORD_OPTIONS]}
+                      value={g.word}
+                      onChange={(word) =>
+                        setGrades({ word, wordAttempt: null })
+                      }
+                    />
+                    {g.word === "pass" ? (
+                      <button
+                        type="button"
+                        aria-label={`${row.name} 단어 ${g.wordAttempt ?? 1}차, 누르면 다음 차수`}
+                        onClick={() =>
+                          setGrades({ wordAttempt: nextAttempt(g.wordAttempt) })
+                        }
+                        className="hs-num h-7 cursor-pointer rounded-sm border border-border px-2 text-caption text-text hover:border-border-strong"
+                      >
+                        {g.wordAttempt ?? 1}차
+                      </button>
+                    ) : null}
+                  </div>
+                </td>
+                {(
+                  [
+                    ["grammar", "문법"],
+                    ["reading", "독해"],
+                    ["exam", "내신"],
+                  ] as const
+                ).map(([field, label]) => (
+                  <td key={field} className="px-2 py-2">
+                    <Segmented
+                      ariaLabel={`${row.name} ${label}`}
+                      options={[...MARK_OPTIONS]}
+                      value={g[field]}
+                      onChange={(v) => setGrades({ [field]: v })}
+                    />
+                  </td>
+                ))}
+                <td className="w-44 px-2 py-2">
+                  <GradeCell
+                    key={`${g.homeworkGrade}:${g.homeworkText ?? ""}`}
+                    label={`${row.name} 과제 수행`}
+                    kind="homework"
+                    grade={g.homeworkGrade}
+                    text={g.homeworkText}
+                    phrases={phrases}
+                    onChange={(homeworkGrade, homeworkText) =>
+                      setGrades({ homeworkGrade, homeworkText })
+                    }
+                    onDeletePhrase={(id) => deletePhrase.mutate(id)}
+                  />
+                </td>
+                <td className="w-44 px-2 py-2">
+                  <GradeCell
+                    key={`${g.attitudeGrade}:${g.attitudeText ?? ""}`}
+                    label={`${row.name} 수업 태도`}
+                    kind="attitude"
+                    grade={g.attitudeGrade}
+                    text={g.attitudeText}
+                    phrases={phrases}
+                    onChange={(attitudeGrade, attitudeText) =>
+                      setGrades({ attitudeGrade, attitudeText })
+                    }
+                    onDeletePhrase={(id) => deletePhrase.mutate(id)}
+                  />
+                </td>
+                <td className="w-36 px-2 py-2">
+                  <MemoCell
+                    key={row.note ?? ""}
+                    name={row.name}
+                    value={row.note}
+                    onSave={(note) => put({ note }, { note: row.note })}
+                  />
+                </td>
+                <td className="px-2 py-2">
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    icon={FileText}
+                    aria-label={`${row.name} 안내문`}
+                    onClick={() => onNotice(row)}
+                  />
+                </td>
+              </tr>
+            );
+          })}
+        </tbody>
+      </table>
+    </div>
+  );
+}
 
 export function AttendanceScreen() {
   const router = useRouter();
-  const client = useQueryClient();
   const toast = useToast();
-  const wanted = useSearchParams().get("class");
+  const copy = useCopy();
+  const params = useSearchParams();
+  const wanted = params.get("class");
+  const wantedSession = params.get("session");
   const classes = useClasses();
   const list = classes.data ?? [];
   const known = list.find((c) => c.id === wanted);
   const selected = known ?? list[0];
   const classId = selected?.id ?? null;
-  const board = useBoard(classId);
-  const setCell = useSetCell(classId ?? "");
+  const sessions = useClassSessions(classId);
   const start = useStartSession();
+  const { content } = useSiteContent();
   const today = toLocalDateKey(new Date());
+  const [noticeFor, setNoticeFor] = useState<string | null>(null);
+
+  // 주소의 수업 → 오늘 수업 → 가장 최근 수업 순으로 골라요.
+  const sessionList = sessions.data ?? [];
+  const session =
+    sessionList.find((s) => s.id === wantedSession) ??
+    sessionList.find((s) => s.date === today) ??
+    sessionList[0];
+  const grid = useGrid(session?.id ?? null);
 
   useEffect(() => {
     if (wanted !== null && selected && !known) {
-      router.replace(attendancePath(selected.id));
+      router.replace(path(selected.id));
     }
   }, [wanted, selected, known, router]);
 
-  const data = board.data;
   const canAddToday =
     selected !== undefined &&
-    data !== undefined &&
-    !data.sessions.some((s) => s.date === today);
+    sessions.data !== undefined &&
+    !sessions.data.some((s) => s.date === today);
 
   function addToday() {
     if (!selected) return;
     start.mutate(
+      { classId: selected.id, date: today },
       {
-        classId: selected.id,
-        date: today,
-        homeworkDue: nextScheduleDate(selected.schedule, today),
-      },
-      {
-        onSuccess: (res) => {
-          void client.invalidateQueries({
-            queryKey: attendanceKeys.board(selected.id),
-          });
-          if (res.created) {
-            toast.show({ tone: "success", message: "오늘 수업을 추가했어요." });
-          }
-        },
+        onSuccess: (res) => router.replace(path(selected.id, res.id)),
         onError: (e) =>
-          toast.show({
-            tone: "danger",
-            message: `오늘 수업을 추가하지 못했어요. ${saveErrorMessage(e)}`,
-          }),
+          toast.show({ tone: "danger", message: saveErrorMessage(e) }),
       },
     );
   }
+
+  const data = grid.data ?? null;
+  const academyName = content.legal.academyName ?? "";
+  const noticeRow = data?.rows.find((r) => r.studentId === noticeFor);
 
   let body;
   if (classes.isError && classes.data === undefined) {
@@ -110,64 +355,30 @@ export function AttendanceScreen() {
     body = <Loading />;
   } else if (!selected) {
     body = (
-      <Card tone="raised">
-        <p className="text-body text-text-muted">먼저 반을 만들어 주세요.</p>
-        <Link
-          href="/admin/classes/new"
-          className={`${buttonVariants({ variant: "secondary", size: "md" })} mt-4`}
-        >
-          반 추가
-        </Link>
-      </Card>
+      <Link
+        href="/admin/classes/new"
+        className={`${buttonVariants({ variant: "secondary", size: "md" })} self-start`}
+      >
+        반 추가
+      </Link>
     );
   } else {
-    let content;
-    if (board.isError && data === undefined) {
-      content = <Alert error={board.error} />;
-    } else if (data === undefined) {
-      content = <Loading />;
-    } else if (data.students.length === 0) {
-      content = (
-        <Empty>
-          이 반에 배정된 학생이 없어요. 학생 상세에서 반을 배정해 주세요.
-        </Empty>
-      );
-    } else if (data.sessions.length === 0) {
-      content = (
-        <Empty>아직 수업이 없어요. 오늘 수업 추가를 눌러 시작해 주세요.</Empty>
-      );
+    let main;
+    if (sessions.isError && sessions.data === undefined) {
+      main = <Alert error={sessions.error} />;
+    } else if (sessions.isPending) {
+      main = <Loading />;
+    } else if (!session) {
+      main = <Empty>수업 없음</Empty>;
+    } else if (grid.isError && grid.data === undefined) {
+      main = <Alert error={grid.error} />;
+    } else if (grid.data === undefined) {
+      main = <Loading />;
+    } else if (data === null || data.rows.length === 0) {
+      main = <Empty>학생 없음</Empty>;
     } else {
-      const dates = toTableDates(data.sessions, today);
-      const names = new Map(data.students.map((s) => [s.id, s.name]));
-      const labels = new Map(dates.map((d) => [d.key, d.label]));
-      content = (
-        <>
-          <Card tone="raised" className="overflow-hidden p-0">
-            <AttendanceTable
-              students={data.students.map((s) => ({
-                id: s.id,
-                name: s.name,
-                meta: s.grade,
-              }))}
-              dates={dates}
-              records={data.records}
-              maxHeight={560}
-              onChange={(studentId, sessionId, field, value) =>
-                setCell.mutate({
-                  sessionId,
-                  studentId,
-                  field,
-                  value,
-                  previous:
-                    data.records[studentId]?.[sessionId]?.[field] ?? "none",
-                  studentName: names.get(studentId) ?? "",
-                  dateLabel: labels.get(sessionId) ?? "",
-                })
-              }
-            />
-          </Card>
-          <AttendanceTable.Legend />
-        </>
+      main = (
+        <GridTable grid={data} onNotice={(r) => setNoticeFor(r.studentId)} />
       );
     }
     body = (
@@ -180,30 +391,57 @@ export function AttendanceScreen() {
             count: c.memberCount,
           }))}
           value={selected.id}
-          onChange={(id) => router.replace(attendancePath(id))}
+          onChange={(id) => router.replace(path(id))}
         />
-        {content}
-        <p className="text-caption text-text-muted">
-          수업 내용과 숙제는{" "}
-          <Link
-            href={sessionsPath(selected.id)}
-            className="text-text-brand underline underline-offset-2"
-          >
-            수업일지
-          </Link>
-          에 적어요.
-        </p>
+        {session ? (
+          <div className="flex flex-wrap items-center gap-3">
+            <div className="w-40">
+              <Select
+                size="md"
+                aria-label="수업 날짜"
+                options={sessionList.map((s) => ({
+                  value: s.id,
+                  label: `${formatShortDate(s.date)} (${dayLabelOf(s.date)})`,
+                }))}
+                value={session.id}
+                onChange={(e) =>
+                  router.replace(path(selected.id, e.target.value))
+                }
+              />
+            </div>
+            <Link
+              href={`/admin/sessions/edit?id=${encodeURIComponent(session.id)}`}
+              className={buttonVariants({ variant: "ghost", size: "md" })}
+            >
+              수업일지
+            </Link>
+            {data && data.rows.length > 0 ? (
+              <Button
+                variant="secondary"
+                size="md"
+                className="ml-auto"
+                onClick={() =>
+                  void copy(
+                    joinNotices(
+                      data.rows.map((r) => noticeOf(data, r, academyName)),
+                    ),
+                  )
+                }
+              >
+                안내문 모두 복사
+              </Button>
+            ) : null}
+          </div>
+        ) : null}
+        {main}
       </>
     );
   }
 
   return (
     <div className="flex flex-col gap-4">
-      <div className="flex items-end justify-between">
-        <div>
-          <p className="text-caption text-text-muted">수업</p>
-          <h1 className="font-serif text-h2 text-text">출결·숙제</h1>
-        </div>
+      <div className="flex items-center justify-between">
+        <h1 className="font-serif text-h2 text-text">출결·숙제</h1>
         {canAddToday ? (
           <Button
             size="md"
@@ -216,6 +454,11 @@ export function AttendanceScreen() {
         ) : null}
       </div>
       {body}
+      <NoticeModal
+        title={noticeRow ? `${noticeRow.name} 안내문` : "안내문"}
+        text={data && noticeRow ? noticeOf(data, noticeRow, academyName) : null}
+        onClose={() => setNoticeFor(null)}
+      />
     </div>
   );
 }

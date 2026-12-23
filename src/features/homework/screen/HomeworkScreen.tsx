@@ -16,10 +16,6 @@ export function HomeworkScreen() {
   return (
     <div className="flex min-w-0 flex-col gap-4">
       <h1 className="text-h1 text-text">숙제</h1>
-      <p className="text-body-sm text-text-muted">
-        다 했으면 &lsquo;제출했어요&rsquo;를 눌러 주세요. 완료·미완료는 원장님이
-        확인해요.
-      </p>
       {homework.isError && items === undefined ? (
         <Card>
           <div className="flex flex-col gap-3">
@@ -39,7 +35,7 @@ export function HomeworkScreen() {
         <p className="text-body text-text-muted">불러오는 중이에요.</p>
       ) : items.length === 0 ? (
         <Card>
-          <p className="text-body text-text-muted">아직 숙제가 없어요.</p>
+          <p className="text-body text-text-muted">숙제 없음</p>
         </Card>
       ) : (
         <ul className="flex flex-col gap-3">

@@ -3,7 +3,7 @@
 begin;
 set local client_min_messages = warning;
 create extension if not exists pgtap with schema extensions;
-select plan(59);
+select plan(57);
 
 delete from public.videos;
 delete from public.materials;
@@ -208,13 +208,9 @@ select set_config('request.method', 'POST', true);
 select set_config('test.view', public.guardian_view(current_setting('test.tok'))::text, true);
 select is(jsonb_array_length(current_setting('test.view')::jsonb -> 'tests'), 3, '학부모 A: 최근 테스트 3개(남은 Day 2·3·4)');
 select is((current_setting('test.view')::jsonb -> 'tests' -> 0) ? 'memo', false, '학부모: 테스트 메모는 안 보낸다');
-select is((select array_agg(e ->> 'status' order by e ->> 'status') from jsonb_array_elements(current_setting('test.view')::jsonb -> 'clinic') e),
-  ARRAY['done', 'open'], '학부모 A: 클리닉 안 끝낸 것 + 최근 끝낸 것');
-select is((select count(*)::int from jsonb_array_elements(current_setting('test.view')::jsonb -> 'clinic') e where e ? 'memo'), 0,
-  '학부모: 클리닉 메모는 안 보낸다');
+select is(current_setting('test.view')::jsonb ? 'clinic', false, '학부모: 클리닉은 안 보낸다');
 select set_config('test.viewb', public.guardian_view(current_setting('test.tokb'))::text, true);
 select is(current_setting('test.viewb')::jsonb -> 'tests', '[]'::jsonb, '학부모 B: 다른 학생 테스트는 없다');
-select is(current_setting('test.viewb')::jsonb -> 'clinic', '[]'::jsonb, '학부모 B: 다른 학생 클리닉은 없다');
 reset role;
 
 select * from finish();

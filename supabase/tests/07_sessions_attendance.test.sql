@@ -39,7 +39,7 @@ insert into public.class_members (class_id, student_id) values
   ('20000000-0000-4000-8000-00000000b007', '10000000-0000-4000-8000-00000000d007');
 
 -- 수업 SX1(X, 숙제 있음), SX2(X, 숙제 없음), SY1(Y, 숙제 있음)
-insert into public.sessions (id, class_id, date, homework) values
+insert into public.sessions (id, class_id, date, homework_grammar) values
   ('30000000-0000-4000-8000-00000000a007', '20000000-0000-4000-8000-00000000a007', '2026-11-02', '(테스트) 단어 20개'),
   ('30000000-0000-4000-8000-00000000b007', '20000000-0000-4000-8000-00000000a007', '2026-11-04', null),
   ('30000000-0000-4000-8000-00000000c007', '20000000-0000-4000-8000-00000000b007', '2026-11-03', '(테스트) 독해 2지문');
@@ -116,7 +116,7 @@ select throws_ok($$insert into public.sessions (class_id, date)
                    values ('20000000-0000-4000-8000-00000000a007', '2026-11-20')$$,
   '42501', null, 'A: sessions insert는 RLS 에러');
 select is_empty($$update public.attendance set status = 'present' returning 1$$, 'A: attendance update 0행');
-select is_empty($$update public.sessions set summary = '해킹' returning 1$$, 'A: sessions update 0행');
+select is_empty($$update public.sessions set content_grammar = '해킹' returning 1$$, 'A: sessions update 0행');
 select throws_ok($$update public.homework_checks set submitted_at = now()$$,
   '42501', null, 'A: homework_checks.submitted_at 직접 update는 권한 에러');
 select is_empty($$update public.homework_checks set status = 'done' returning 1$$,
@@ -196,30 +196,30 @@ select throws_ok($$insert into public.sessions (class_id, date)
                    values ('20000000-0000-4000-8000-00000000a007', '2026-11-09')$$,
   '23505', null, '원장 aal2: 같은 반·같은 날짜 수업은 unique 위반');
 select throws_ok($$insert into public.sessions (class_id, date, homework_due)
-                   values ('20000000-0000-4000-8000-00000000a007', '2026-11-10', '2026-11-01')$$,
-  '23514', null, '원장 aal2: 숙제 마감이 수업 날짜보다 앞서면 check 위반');
-select lives_ok($$insert into public.sessions (class_id, date, homework, homework_due)
-                   values ('20000000-0000-4000-8000-00000000a007', '2026-11-11', '(테스트) 오답 정리', '2026-11-11')$$,
-  '원장 aal2: 숙제 마감이 수업 날짜와 같으면 통과');
+                   values ('20000000-0000-4000-8000-00000000a007', '2026-11-10', '2026-11-12')$$,
+  '42703', null, '원장 aal2: homework_due 컬럼은 없다(숙제 마감 삭제)');
+select lives_ok($$insert into public.sessions (class_id, date, book_word, content_reading, homework_word, parent_comment)
+                   values ('20000000-0000-4000-8000-00000000a007', '2026-11-11', '(테스트) 단어장', '(테스트) 지문 3', '(테스트) day 1-3', '(테스트) 코멘트')$$,
+  '원장 aal2: 교재·수업 내용·숙제·학부모 코멘트 칸 insert 통과');
 select throws_ok($$update public.sessions set class_id = '20000000-0000-4000-8000-00000000b007'$$,
   '42501', null, '원장 aal2: sessions.class_id update는 권한 에러 (반 옮기기 없음)');
 select throws_ok('delete from public.sessions', '42501', null, '원장 aal2: sessions delete는 권한 에러');
 select throws_ok('delete from public.homework_checks', '42501', null, '원장 aal2: homework_checks delete는 권한 에러');
-select lives_ok($$update public.sessions set summary = E'줄1\n줄2\t탭'
+select lives_ok($$update public.sessions set content_grammar = E'줄1\n줄2\t탭'
                    where id = '30000000-0000-4000-8000-00000000a007'$$,
-  '원장 aal2: summary의 줄바꿈·탭은 통과');
-select throws_ok($$update public.sessions set summary = E'벨\x07'
+  '원장 aal2: content_grammar의 줄바꿈·탭은 통과');
+select throws_ok($$update public.sessions set content_word = E'벨\x07'
                    where id = '30000000-0000-4000-8000-00000000a007'$$,
-  '23514', null, '원장 aal2: summary의 제어 문자(BEL)는 check 위반');
-select throws_ok($$update public.sessions set homework = E'숙제\x1b'
+  '23514', null, '원장 aal2: content_word의 제어 문자(BEL)는 check 위반');
+select throws_ok($$update public.sessions set homework_reading = E'숙제\x1b'
                    where id = '30000000-0000-4000-8000-00000000a007'$$,
-  '23514', null, '원장 aal2: homework의 제어 문자(ESC)는 check 위반');
-select throws_ok($$update public.sessions set homework = repeat('가', 1001)
+  '23514', null, '원장 aal2: homework_reading의 제어 문자(ESC)는 check 위반');
+select throws_ok($$update public.sessions set book_grammar = repeat('가', 501)
                    where id = '30000000-0000-4000-8000-00000000a007'$$,
-  '23514', null, '원장 aal2: homework 1001자는 check 위반');
-select throws_ok($$update public.sessions set summary = repeat('가', 2001)
+  '23514', null, '원장 aal2: book_grammar 501자는 check 위반');
+select throws_ok($$update public.sessions set parent_comment = repeat('가', 1001)
                    where id = '30000000-0000-4000-8000-00000000a007'$$,
-  '23514', null, '원장 aal2: summary 2001자는 check 위반');
+  '23514', null, '원장 aal2: parent_comment 1001자는 check 위반');
 
 -- upsert 모양(PostgREST는 payload 컬럼을 모두 do update set에 넣는다): 새 행, 기존 행 둘 다 통과.
 select lives_ok($$insert into public.attendance (session_id, student_id, status)
@@ -314,7 +314,7 @@ select throws_ok($$select public.submit_homework('30000000-0000-4000-8000-000000
   'A: 숙제가 없는(null) 수업 SX2 제출은 거부');
 
 reset role;
-update public.sessions set homework = E' \n\t ' where id = '30000000-0000-4000-8000-00000000b007';
+update public.sessions set homework_word = E' \n\t ', homework_reading = ' ' where id = '30000000-0000-4000-8000-00000000b007';
 set local role authenticated;
 set local request.jwt.claims = '{"sub":"00000000-0000-4000-8000-00000000c007","role":"authenticated","aal":"aal1"}';
 select throws_ok($$select public.submit_homework('30000000-0000-4000-8000-00000000b007')$$,

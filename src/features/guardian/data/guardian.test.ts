@@ -23,9 +23,10 @@ describe("getGuardianView", () => {
       data: {
         name: "김하늘",
         today: "2026-11-04",
-        total_points: 1,
+        academy_name: "희수영어",
+        notices: [],
         records: [],
-        week: [],
+        tests: [],
       },
       error: null,
     } as never);

@@ -7,11 +7,7 @@ import {
 } from "lucide-react";
 import type { StudentTabItem } from "@/design-system";
 
-/**
- * 원장 그림의 학생 메뉴(나의 수업 · 내신 강의실 · 학습 자료실 · 테스트 기록 · 클리닉)에 맞춘 하단 탭.
- * 탭은 5개까지라 강의실(수업 영상 + 내신 강의실), 기록(테스트 기록 + 클리닉)으로 묶고,
- * 질문은 원장 답을 들을 때까지 탭으로 둬요. 숙제·내 정보는 나의 수업 안에서 열어요.
- */
+/** 학생 하단 탭 5개. 숙제 전체 보기·내 정보는 나의 수업 안에서 열어요. */
 export type StudentTab =
   "mine" | "videos" | "materials" | "records" | "questions";
 

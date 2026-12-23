@@ -129,7 +129,7 @@ describe("TodayScreen", () => {
     ).toBeInTheDocument();
   });
 
-  it("starts today's session with the next schedule date and opens attendance", async () => {
+  it("starts today's session and opens attendance", async () => {
     render(<TodayScreen />);
     await userEvent.click(
       screen.getAllByRole("button", { name: "수업 시작" })[0]!,
@@ -138,7 +138,6 @@ describe("TodayScreen", () => {
     expect(mutateAsync).toHaveBeenCalledWith({
       classId: "a",
       date: "2026-11-04",
-      homeworkDue: "2026-11-06",
     });
     await waitFor(() =>
       expect(router.push).toHaveBeenCalledWith("/admin/attendance?class=a"),

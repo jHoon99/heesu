@@ -67,19 +67,20 @@ insert into public.class_members (class_id, student_id) values
 
 -- ─── 지난 3주 수업·출결·숙제 (가짜) ──────────────────────────────────
 -- 어제까지 시간표 요일마다 수업 하나. 오늘 수업은 넣지 않아요(오늘 화면에서 "수업 시작"을 눌러 볼 수 있게).
--- 숙제 마감 = 그다음 수업일(수업 다음 날부터 7일 안의 첫 시간표 요일).
-insert into public.sessions (class_id, date, summary, homework, homework_due)
-select c.id, d::date, '(예시) 수업 내용이에요.', '(예시) 단어 20개 외우기',
-       (select min(n::date)
-          from generate_series(d + interval '1 day', d + interval '7 days', interval '1 day') n
-         where extract(isodow from n)::int in (select (e->>'day')::int from jsonb_array_elements(c.schedule) e))
+insert into public.sessions (class_id, date, book_word, book_grammar, book_reading,
+                             content_word, content_grammar, content_reading,
+                             homework_word, homework_grammar, homework_reading, parent_comment)
+select c.id, d::date, '(예시) 단어장', '(예시) 문법 교재', '(예시) 독해 교재',
+       '(예시) day 1-3', '(예시) 수업 내용이에요.', null,
+       '(예시) 단어 20개 외우기', '(예시) ~p.38까지 풀고 채점', null,
+       '(예시) 이번 주도 잘 따라왔어요.'
   from public.classes c
  cross join generate_series(current_date - 21, current_date - 1, interval '1 day') d
  where extract(isodow from d)::int in (select (e->>'day')::int from jsonb_array_elements(c.schedule) e);
 
 -- 학생·수업 순번(k = 반 안의 학생 순서, n = 그 학생의 수업 순서)으로 정해지는 패턴:
 -- 출석이 대부분, 지각·결석·보강은 학생마다 하나씩. 숙제는 완료·미완료·미입력이 섞여요.
--- 출결·숙제를 넣으면 트리거가 자동 포인트(출석·숙제 완료)를 만들어요.
+-- 출결·과제 등급을 넣으면 트리거가 자동 포인트(출석 + 과제 수행 A·B)를 만들어요.
 create temporary table seed_marks as
 select s.id as session_id, m.student_id,
        row_number() over (partition by m.student_id order by s.date) as n,
@@ -92,9 +93,16 @@ select session_id, student_id,
        (case (n + k) % 6 when 0 then 'late' when 2 then 'absent' when 4 then 'makeup' else 'present' end)::public.attendance_status
   from seed_marks;
 
-insert into public.homework_checks (session_id, student_id, status)
+insert into public.homework_grades (session_id, student_id, word, word_attempt, grammar, reading,
+                                    homework_grade, homework_text, attitude_grade, attitude_text)
 select session_id, student_id,
-       (case (n + 2 * k) % 5 when 0 then 'missing' when 3 then 'none' else 'done' end)::public.homework_status
+       (case (n + k) % 4 when 0 then 'fail' else 'pass' end)::public.word_result,
+       case (n + k) % 4 when 0 then null when 3 then 2 else 1 end,
+       (case (n + 2 * k) % 5 when 0 then 'x' when 3 then 'tri' else 'o' end)::public.homework_mark,
+       (case (n + k) % 3 when 0 then 'tri' else 'o' end)::public.homework_mark,
+       (case (n + 2 * k) % 5 when 0 then 'C' when 3 then 'B' else 'A' end)::public.grade_letter,
+       case (n + 2 * k) % 5 when 0 then '(예시) 절반만 해 왔어요.' when 3 then '(예시) 어순체화 암기' else '(예시) 꼼꼼히 해 왔어요.' end,
+       'A'::public.grade_letter, '(예시) 집중/학습태도 좋았습니다.'
   from seed_marks;
 
 drop table seed_marks;

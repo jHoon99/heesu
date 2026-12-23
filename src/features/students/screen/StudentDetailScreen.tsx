@@ -5,16 +5,11 @@ import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { Badge, buttonVariants, Card, Tabs } from "@/design-system";
 import { classifyError } from "@/core/supabase/error";
-import {
-  openCount,
-  StudentClinicTab,
-  StudentLessonsTab,
-  useStudentClinic,
-} from "@/features/clinic";
 import { StudentCounselTab } from "@/features/counsel-notes";
 import { GuardianLinkCard } from "@/features/guardian";
 import { PaymentHistoryCard } from "@/features/payments";
 import { PointHistoryList } from "@/features/points";
+import { StudentLessonsTab } from "@/features/sessions";
 import { StudentTestsTab } from "@/features/test-records";
 import { ClassAssignCard } from "../components/ClassAssignCard";
 import { ConsentCard } from "../components/ConsentCard";
@@ -83,8 +78,6 @@ function TabBody({ tab, student }: { tab: HubTab; student: StudentSummary }) {
       return <StudentLessonsTab studentId={id} />;
     case "tests":
       return <StudentTestsTab studentId={id} />;
-    case "clinic":
-      return <StudentClinicTab studentId={id} />;
     case "counsel":
       return <StudentCounselTab studentId={id} />;
     case "payments":
@@ -95,8 +88,6 @@ function TabBody({ tab, student }: { tab: HubTab; student: StudentSummary }) {
 function Hub({ student }: { student: StudentSummary }) {
   const router = useRouter();
   const tab = parseHubTab(useSearchParams().get("tab"));
-  const clinic = useStudentClinic(student.id);
-  const open = clinic.data ? openCount(clinic.data) : 0;
   const heading = hubHeading(student.name, student.school, student.grade);
   const tabRow = useRef<HTMLDivElement>(null);
   // 폰에서는 탭 줄이 옆으로 밀려요. 고른 탭이 화면 밖이면 보이게 옮겨요.
@@ -112,7 +103,7 @@ function Hub({ student }: { student: StudentSummary }) {
     );
 
   return (
-    <div className="flex max-w-[720px] min-w-0 flex-col gap-4">
+    <div className="flex max-w-[880px] min-w-0 flex-col gap-4">
       <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
         <h1 className="min-w-0 font-serif text-h2 break-words text-text">
           {heading.name} <span className="text-text-subtle">|</span>{" "}
@@ -145,11 +136,7 @@ function Hub({ student }: { student: StudentSummary }) {
           ariaLabel="학생 기록"
           value={tab}
           onChange={go}
-          items={HUB_TABS.map((t) => ({
-            value: t.value,
-            label: t.label,
-            count: t.value === "clinic" && open > 0 ? open : undefined,
-          }))}
+          items={HUB_TABS.map((t) => ({ value: t.value, label: t.label }))}
         />
       </div>
       <div role="tabpanel" className="flex min-w-0 flex-col gap-4">

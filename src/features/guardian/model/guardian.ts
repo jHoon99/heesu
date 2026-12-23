@@ -1,5 +1,6 @@
 import { z } from "zod";
-import type { Attendance, Homework } from "@/design-system";
+import type { Attendance } from "@/design-system";
+import { buildNotice } from "./notice";
 
 export const GUARDIAN_TOKEN_RE = /^[A-Za-z0-9_-]{43}$/;
 
@@ -19,89 +20,66 @@ export type GuardianRecord = {
   date: string;
   className: string;
   attendance: Attendance;
-  homework: Homework;
-};
-
-export type GuardianWeekSession = {
-  date: string;
-  className: string;
-  summary: string | null;
-  homework: string | null;
-  homeworkDue: string | null;
+  /** 과제 수행 등급(A/B/C/F) */
+  homeworkGrade: string | null;
 };
 
 export type GuardianTest = {
   date: string;
-  kind: "word" | "grammar";
+  kind: "word" | "grammar" | "reading" | "mock";
   title: string;
+  /** 100점 기준 */
   score: number;
-  maxScore: number;
-  passScore: number | null;
-};
-
-export type GuardianClinic = {
-  kind: "word_retest" | "concept_review";
-  status: "open" | "done";
-  createdOn: string;
-  doneOn: string | null;
 };
 
 export type GuardianView = {
   name: string;
   today: string;
-  totalPoints: number;
+  /** 가장 최근 수업 날의 안내문(반마다 하나). 원장이 보내는 글과 같아요. */
+  notices: { date: string; className: string; text: string }[];
   records: GuardianRecord[];
-  week: GuardianWeekSession[];
   tests: GuardianTest[];
-  clinic: GuardianClinic[];
 };
 
 const dateKey = z.string().regex(/^\d{4}-\d{2}-\d{2}$/);
+const text = z.string().nullable();
 
 const viewSchema = z.object({
   name: z.string(),
   today: dateKey,
-  total_points: z.number().int(),
+  academy_name: z.string(),
+  notices: z.array(
+    z.object({
+      date: dateKey,
+      class_name: z.string(),
+      word: z.enum(["pass", "fail"]).nullable(),
+      word_attempt: z.number().int().nullable(),
+      homework_grade: text,
+      homework_text: text,
+      attitude_grade: text,
+      attitude_text: text,
+      homework_word: text,
+      homework_grammar: text,
+      homework_reading: text,
+      parent_comment: text,
+    }),
+  ),
   records: z.array(
     z.object({
       date: dateKey,
       class_name: z.string(),
       attendance: z.enum(["none", "present", "late", "absent", "makeup"]),
-      homework: z.enum(["none", "done", "missing"]),
+      homework_grade: text,
     }),
   ),
-  week: z.array(
+  tests: z.array(
     z.object({
       date: dateKey,
-      class_name: z.string(),
-      summary: z.string().nullable(),
-      homework: z.string().nullable(),
-      homework_due: dateKey.nullable(),
+      kind: z.enum(["word", "grammar", "reading", "mock"]),
+      title: z.string(),
+      score: z.number().int(),
     }),
   ),
-  // 옛 서버 응답(배포 순서가 어긋난 잠깐)에도 화면이 깨지지 않게 없으면 빈 목록.
-  tests: z
-    .array(
-      z.object({
-        date: dateKey,
-        kind: z.enum(["word", "grammar"]),
-        title: z.string(),
-        score: z.number().int(),
-        max_score: z.number().int(),
-        pass_score: z.number().int().nullable(),
-      }),
-    )
-    .default([]),
-  clinic: z
-    .array(
-      z.object({
-        kind: z.enum(["word_retest", "concept_review"]),
-        status: z.enum(["open", "done"]),
-        created_on: dateKey,
-        done_on: dateKey.nullable(),
-      }),
-    )
-    .default([]),
 });
 
 export function parseGuardianView(raw: unknown): GuardianView {
@@ -109,33 +87,38 @@ export function parseGuardianView(raw: unknown): GuardianView {
   return {
     name: v.name,
     today: v.today,
-    totalPoints: v.total_points,
+    notices: v.notices.map((n) => ({
+      date: n.date,
+      className: n.class_name,
+      text: buildNotice({
+        academyName: v.academy_name,
+        date: n.date,
+        studentName: v.name,
+        word: n.word,
+        wordAttempt: n.word_attempt,
+        homeworkGrade: n.homework_grade,
+        homeworkText: n.homework_text,
+        attitudeGrade: n.attitude_grade,
+        attitudeText: n.attitude_text,
+        homework: {
+          word: n.homework_word,
+          grammar: n.homework_grammar,
+          reading: n.homework_reading,
+        },
+        parentComment: n.parent_comment,
+      }),
+    })),
     records: v.records.map((r) => ({
       date: r.date,
       className: r.class_name,
       attendance: r.attendance,
-      homework: r.homework,
-    })),
-    week: v.week.map((w) => ({
-      date: w.date,
-      className: w.class_name,
-      summary: w.summary,
-      homework: w.homework,
-      homeworkDue: w.homework_due,
+      homeworkGrade: r.homework_grade,
     })),
     tests: v.tests.map((t) => ({
       date: t.date,
       kind: t.kind,
       title: t.title,
       score: t.score,
-      maxScore: t.max_score,
-      passScore: t.pass_score,
-    })),
-    clinic: v.clinic.map((c) => ({
-      kind: c.kind,
-      status: c.status,
-      createdOn: c.created_on,
-      doneOn: c.done_on,
     })),
   };
 }

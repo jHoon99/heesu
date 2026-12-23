@@ -15,9 +15,7 @@ const item = (id: string): HomeworkItem => ({
   classId: "c",
   className: "A반",
   date: "2026-11-04",
-  homework: "숙제",
-  due: null,
-  status: "none",
+  homework: { word: "숙제", grammar: null, reading: null },
   submittedAt: null,
 });
 

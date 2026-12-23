@@ -41,6 +41,8 @@ begin
         union all
         select h.student_id from public.homework_checks h join public.sessions x on x.id = h.session_id where x.class_id::text like 'de000002-%'
         union all
+        select g.student_id from public.homework_grades g join public.sessions x on x.id = g.session_id where x.class_id::text like 'de000002-%'
+        union all
         select p.student_id from public.points p join public.sessions x on x.id = p.session_id where x.class_id::text like 'de000002-%'
         union all
         select v.student_id from public.video_views v join public.videos m on m.id = v.video_id where m.class_id::text like 'de000002-%'
@@ -82,6 +84,9 @@ delete from public.student_private
  where student_id in (select id from public.students where login_id in ('demo_haneul', 'demo_minjun'));
 delete from public.guardian_tokens
  where student_id in (select id from public.students where login_id in ('demo_haneul', 'demo_minjun'));
+
+-- 시드 과제 등급이 남긴 예시 설명 문구.
+delete from public.grade_phrases where text like '(예시)%';
 
 delete from public.consultations
  where phone in ('010-0000-0081', '010-0000-0082') and parent_name like '(예시)%';
