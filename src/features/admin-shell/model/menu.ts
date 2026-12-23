@@ -42,8 +42,8 @@ export type MenuItem = {
 export type MenuEntry = { group: string } | MenuItem;
 
 export const ADMIN_MENU: MenuEntry[] = [
-  { group: "수업" },
   { value: "today", label: "오늘", href: "/admin", icon: House },
+  { group: "수업" },
   {
     value: "attendance",
     label: "출결·숙제",
@@ -56,8 +56,23 @@ export const ADMIN_MENU: MenuEntry[] = [
     href: "/admin/sessions",
     icon: BookOpen,
   },
+  {
+    value: "tests",
+    label: "테스트",
+    href: "/admin/tests",
+    icon: ClipboardList,
+  },
+  { group: "학생" },
   { value: "students", label: "학생", href: "/admin/students", icon: Users },
   { value: "classes", label: "반", href: "/admin/classes", icon: CalendarDays },
+  {
+    value: "questions",
+    label: "질문",
+    href: "/admin/questions",
+    icon: MessageCircle,
+  },
+  { value: "points", label: "포인트", href: "/admin/points", icon: Trophy },
+  { group: "자료" },
   { value: "videos", label: "영상", href: "/admin/videos", icon: Video },
   {
     value: "materials",
@@ -65,19 +80,6 @@ export const ADMIN_MENU: MenuEntry[] = [
     href: "/admin/materials",
     icon: FolderOpen,
   },
-  {
-    value: "questions",
-    label: "질문",
-    href: "/admin/questions",
-    icon: MessageCircle,
-  },
-  {
-    value: "tests",
-    label: "테스트",
-    href: "/admin/tests",
-    icon: ClipboardList,
-  },
-  { value: "points", label: "포인트", href: "/admin/points", icon: Trophy },
   { group: "학부모" },
   {
     value: "consultations",

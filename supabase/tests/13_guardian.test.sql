@@ -5,7 +5,7 @@
 begin;
 set local client_min_messages = warning;
 create extension if not exists pgtap with schema extensions;
-select plan(82);
+select plan(83);
 
 -- 시드는 테스트 파일 사이에 남아 있다. 세는 테이블은 비우고 시작한다(rollback으로 되돌린다).
 delete from public.guardian_tokens;
@@ -167,8 +167,11 @@ select lives_ok($$select public.guardian_view(current_setting('test.tok2'))$$, '
 -- ─── 조회 (anon, POST, tok2) ────────────────────────────────────────
 select set_config('test.view', public.guardian_view(current_setting('test.tok2'))::text, true);
 select is((select array_agg(k order by k) from jsonb_object_keys(current_setting('test.view')::jsonb) k),
-  ARRAY['academy_name', 'name', 'notices', 'records', 'tests', 'today'],
-  '조회: 키는 academy_name·name·notices·records·tests·today뿐 (포인트·클리닉 없음)');
+  ARRAY['academy_name', 'greeting', 'name', 'notices', 'records', 'tests', 'today'],
+  '조회: 키는 academy_name·greeting·name·notices·records·tests·today뿐 (포인트·클리닉 없음)');
+select is(current_setting('test.view')::jsonb ->> 'greeting',
+  coalesce((select value ->> 'notice_greeting' from public.site_content where key = 'legal'), ''),
+  '조회: greeting = 법정 표시의 안내문 첫 줄(없으면 빈 문자열)');
 select is(current_setting('test.view')::jsonb ->> 'name', '가짜링크A', '조회: 이름 = A');
 select is(current_setting('test.view')::jsonb ->> 'today', ((now() at time zone 'Asia/Seoul')::date)::text,
   '조회: today = 서울 날짜');

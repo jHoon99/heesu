@@ -48,22 +48,23 @@ const viewSchema = z.object({
   name: z.string(),
   today: dateKey,
   academy_name: z.string().default(""),
+  greeting: z.string().default(""),
   notices: z
     .array(
-    z.object({
-      date: dateKey,
-      class_name: z.string(),
-      word: z.enum(["pass", "fail"]).nullable(),
-      word_attempt: z.number().int().nullable(),
-      homework_grade: text,
-      homework_text: text,
-      attitude_grade: text,
-      attitude_text: text,
-      homework_word: text,
-      homework_grammar: text,
-      homework_reading: text,
-      parent_comment: text,
-    }),
+      z.object({
+        date: dateKey,
+        class_name: z.string(),
+        word: z.enum(["pass", "fail"]).nullable(),
+        word_attempt: z.number().int().nullable(),
+        homework_grade: text,
+        homework_text: text,
+        attitude_grade: text,
+        attitude_text: text,
+        homework_word: text,
+        homework_grammar: text,
+        homework_reading: text,
+        parent_comment: text,
+      }),
     )
     .default([]),
   records: z.array(
@@ -94,6 +95,7 @@ export function parseGuardianView(raw: unknown): GuardianView {
       className: n.class_name,
       text: buildNotice({
         academyName: v.academy_name,
+        greeting: v.greeting,
         date: n.date,
         studentName: v.name,
         word: n.word,

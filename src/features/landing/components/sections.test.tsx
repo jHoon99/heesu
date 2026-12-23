@@ -30,6 +30,7 @@ const FILLED: SiteContent = {
     registrationNo: "제 1234호",
     subjects: "외국어(영어)",
     tuitionNotice: "교육청 게시",
+    noticeGreeting: null,
   },
   about: { intro: null, items: [] },
 };
@@ -186,6 +187,7 @@ describe("long unbroken text", () => {
         registrationNo: LONG + "8",
         subjects: LONG + "9",
         tuitionNotice: LONG + "0",
+        noticeGreeting: null,
       },
     };
     renderAll(content);

@@ -3,6 +3,7 @@ import { buildNotice, joinNotices, type NoticeInput } from "./notice";
 
 const base: NoticeInput = {
   academyName: "희수영어",
+  greeting: null,
   date: "2026-12-03",
   studentName: "김하늘",
   word: "pass",
@@ -96,6 +97,15 @@ describe("buildNotice", () => {
 describe("joinNotices", () => {
   it("안내문 사이에 빈 줄 두 개를 둬요", () => {
     expect(joinNotices(["a", "b"])).toBe("a\n\n\nb");
+  });
+
+  it("uses the owner's own first line when there is one", () => {
+    expect(
+      buildNotice({
+        ...base,
+        greeting: " 안녕하세요, 희수영어 원장입니다. ",
+      }).split("\n")[0],
+    ).toBe("안녕하세요, 희수영어 원장입니다.");
   });
 
   it("greets without a name when the academy name is empty", () => {

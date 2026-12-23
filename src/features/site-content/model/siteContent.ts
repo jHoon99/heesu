@@ -21,6 +21,8 @@ export type Legal = {
   registrationNo: string | null;
   subjects: string | null;
   tuitionNotice: string | null;
+  /** 학부모 안내문 첫 줄. 비우면 "안녕하세요, <학원 명칭>입니다." */
+  noticeGreeting: string | null;
 };
 /** 블로그 이야기 카드: 제목, 블로그 주소, 카드에 보이는 짧은 소개(여러 줄). */
 export type AboutLink = {
@@ -54,6 +56,7 @@ export const EMPTY_SITE_CONTENT: SiteContent = {
     registrationNo: null,
     subjects: null,
     tuitionNotice: null,
+    noticeGreeting: null,
   },
   pointsGoal: DEFAULT_POINTS_GOAL,
   about: { intro: null, items: [] },
@@ -98,12 +101,14 @@ const legalSchema = z
     registration_no: text,
     subjects: text,
     tuition_notice: text,
+    notice_greeting: text.optional(),
   })
   .transform((v): Legal => ({
     academyName: v.academy_name,
     registrationNo: v.registration_no,
     subjects: v.subjects,
     tuitionNotice: v.tuition_notice,
+    noticeGreeting: v.notice_greeting ?? null,
   }));
 
 function parseClasses(value: unknown): ClassInfo[] {

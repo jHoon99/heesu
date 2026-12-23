@@ -42,6 +42,7 @@ describe("parseSiteContent", () => {
         registrationNo: "1",
         subjects: "영어",
         tuitionNotice: "게시",
+        noticeGreeting: null,
       },
       pointsGoal: 30,
       about: { intro: null, items: [] },

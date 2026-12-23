@@ -33,3 +33,11 @@ This block is written and re-added by `next dev` — verify at `node_modules/nex
 - If you cannot explain an auth, permission, or DB-write change in one line, do not merge it.
 - UI copy is Korean "-해요" style; error messages say how to fix it.
 - Verify: `npm run typecheck && npm run lint && npm test && npm run db:test && npm run build`
+
+<!-- BEGIN:nextjs-agent-upgrade -->
+
+## Next.js upgrade reminders
+
+Upgrade reminders emitted by this project's installed Next.js CLI during `next dev` or `next build` are part of the `experimental.agentUpgrade` workflow. Follow these reminders' instructions while respecting user instructions declining upgrades.
+
+<!-- END:nextjs-agent-upgrade -->

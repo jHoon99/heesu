@@ -1,6 +1,8 @@
 /** 학부모 안내문 한 통의 재료. 원장 화면(출결·숙제)과 학부모 링크 화면이 같이 써요. */
 export type NoticeInput = {
   academyName: string;
+  /** 원장이 직접 쓴 첫 줄. 비우면 defaultGreeting(academyName). */
+  greeting: string | null;
   /** 수업 날짜 `yyyy-MM-dd` */
   date: string;
   studentName: string;
@@ -32,11 +34,17 @@ const graded = (grade: string, text: string | null) => {
  * 원장이 엑셀로 만들어 보내던 형식 그대로.
  * 단어·과제 수행·수업 태도는 기록이 없으면 줄을 빼고, 숙제의 빈 칸은 "X", 코멘트가 비면 [comment]를 빼요.
  */
+/** 첫 줄 기본값: 학원 명칭이 있으면 "안녕하세요, <명칭>입니다." */
+export function defaultGreeting(academyName: string): string {
+  const academy = academyName.trim();
+  return academy === "" ? "안녕하세요." : `안녕하세요, ${academy}입니다.`;
+}
+
 export function buildNotice(n: NoticeInput): string {
   const [, m, d] = n.date.split("-").map(Number);
-  const academy = n.academyName.trim();
+  const greeting = (n.greeting ?? "").trim();
   const lines = [
-    academy === "" ? "안녕하세요." : `안녕하세요, ${academy}입니다.`,
+    greeting === "" ? defaultGreeting(n.academyName) : greeting,
     `${m}/${d} 학습 후 안내입니다.`,
     `< ${n.studentName} 학생 >`,
   ];

@@ -62,14 +62,17 @@ vi.mock("@/features/sessions", async (orig) => ({
   }),
 }));
 
-vi.mock("@/features/site-content", () => ({
+vi.mock("@/features/site-content", async (orig) => ({
+  ...(await orig<typeof import("@/features/site-content")>()),
   useSiteContent: () => ({
-    content: { legal: { academyName: "희수영어" } },
+    content: { legal: { academyName: "희수영어", noticeGreeting: null } },
   }),
+  useSaveSiteContent: () => ({ mutate: saveSite }),
 }));
 
 let gridData: Grid | null | undefined;
 const rowMutate = vi.fn();
+const saveSite = vi.fn();
 const deletePhrase = vi.fn();
 const gridFor = vi.fn();
 vi.mock("../state/useGrid", async (orig) => ({
@@ -121,6 +124,7 @@ describe("AttendanceScreen", () => {
       show,
       startMutate,
       rowMutate,
+      saveSite,
       deletePhrase,
       gridFor,
     ])
@@ -139,6 +143,25 @@ describe("AttendanceScreen", () => {
   });
   afterEach(() => {
     vi.useRealTimers();
+  });
+
+  it("saves the owner's first line of the notice on blur", async () => {
+    const user = setup();
+    const field = screen.getByLabelText("안내문 첫 줄");
+    expect(field).toHaveAttribute("placeholder", "안녕하세요, 희수영어입니다.");
+    await user.type(field, " 안녕하세요, 희수영어 원장입니다. ");
+    await user.tab();
+    expect(saveSite).toHaveBeenCalledTimes(1);
+    expect(saveSite.mock.calls[0]?.[0]).toEqual({
+      key: "legal",
+      value: {
+        academy_name: "희수영어",
+        registration_no: null,
+        subjects: null,
+        tuition_notice: null,
+        notice_greeting: "안녕하세요, 희수영어 원장입니다.",
+      },
+    });
   });
 
   it("falls back to the first class for an unknown ?class=", async () => {

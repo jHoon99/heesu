@@ -15,6 +15,8 @@ export type {
   Tuition,
 } from "./model/siteContent";
 export { useSiteContent } from "./state/useSiteContent";
+export { useSaveSiteContent } from "./state/useSiteContentEditor";
+export { legalWriteSchema } from "./model/siteContentWrite";
 export {
   LandingEditModal,
   type LandingSection,

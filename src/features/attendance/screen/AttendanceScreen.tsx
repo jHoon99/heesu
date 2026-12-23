@@ -17,7 +17,7 @@ import {
 } from "@/design-system";
 import { useClasses } from "@/features/classes";
 import { formatSubmittedAt } from "@/features/homework";
-import { buildNotice, joinNotices } from "@/features/guardian";
+import { buildNotice, defaultGreeting, joinNotices } from "@/features/guardian";
 import {
   dayLabelOf,
   formatShortDate,
@@ -26,7 +26,12 @@ import {
   useClassSessions,
   useStartSession,
 } from "@/features/sessions";
-import { useSiteContent } from "@/features/site-content";
+import {
+  legalWriteSchema,
+  useSaveSiteContent,
+  useSiteContent,
+  type Legal,
+} from "@/features/site-content";
 import { AttendanceCell } from "../components/AttendanceCell";
 import { GradeCell } from "../components/GradeCell";
 import { NoticeModal, useCopy } from "../components/NoticeModal";
@@ -84,9 +89,12 @@ const Empty = ({ children }: { children: ReactNode }) => (
   <p className="text-body text-text-muted">{children}</p>
 );
 
-function noticeOf(grid: Grid, row: GridRow, academyName: string): string {
+type Greeting = { academyName: string; greeting: string | null };
+
+function noticeOf(grid: Grid, row: GridRow, g: Greeting): string {
   return buildNotice({
-    academyName,
+    academyName: g.academyName,
+    greeting: g.greeting,
     date: grid.session.date,
     studentName: row.name,
     word: row.grades.word,
@@ -98,6 +106,58 @@ function noticeOf(grid: Grid, row: GridRow, academyName: string): string {
     homework: grid.session.homework,
     parentComment: grid.session.parentComment,
   });
+}
+
+/** 안내문 첫 줄. 칸을 벗어나면 저장해요(site_content.legal). 비우면 기본 인사를 써요. */
+function GreetingInput({
+  legal,
+  className,
+}: {
+  legal: Legal;
+  className?: string;
+}) {
+  const toast = useToast();
+  const save = useSaveSiteContent();
+  const [draft, setDraft] = useState(legal.noticeGreeting ?? "");
+  const [error, setError] = useState<string | null>(null);
+  return (
+    <div className={className}>
+      <Input
+        size="md"
+        aria-label="안내문 첫 줄"
+        placeholder={defaultGreeting(legal.academyName ?? "")}
+        maxLength={80}
+        value={draft}
+        error={error ?? undefined}
+        onChange={(e) => setDraft(e.target.value)}
+        onBlur={() => {
+          const parsed = legalWriteSchema.safeParse({
+            academyName: legal.academyName ?? "",
+            registrationNo: legal.registrationNo ?? "",
+            subjects: legal.subjects ?? "",
+            tuitionNotice: legal.tuitionNotice ?? "",
+            noticeGreeting: draft,
+          });
+          if (!parsed.success) {
+            setError(parsed.error.issues[0]?.message ?? null);
+            return;
+          }
+          setError(null);
+          if (parsed.data.notice_greeting === legal.noticeGreeting) return;
+          save.mutate(
+            { key: "legal", value: parsed.data },
+            {
+              onError: (e) =>
+                toast.show({ tone: "danger", message: saveErrorMessage(e) }),
+            },
+          );
+        }}
+        onKeyDown={(e) => {
+          if (e.key === "Enter") e.currentTarget.blur();
+        }}
+      />
+    </div>
+  );
 }
 
 /** 원장만 보는 한 줄 메모. 칸을 벗어나면 저장해요. 저장된 값이 바뀌면 key로 새로 그려요. */
@@ -346,6 +406,10 @@ export function AttendanceScreen() {
 
   const data = grid.data ?? null;
   const academyName = content.legal.academyName ?? "";
+  const greeting: Greeting = {
+    academyName,
+    greeting: content.legal.noticeGreeting ?? null,
+  };
   const noticeRow = data?.rows.find((r) => r.studentId === noticeFor);
 
   let body;
@@ -415,15 +479,19 @@ export function AttendanceScreen() {
             >
               수업일지
             </Link>
+            <GreetingInput
+              key={content.legal.noticeGreeting ?? ""}
+              legal={content.legal}
+              className="ml-auto w-72"
+            />
             {data && data.rows.length > 0 ? (
               <Button
                 variant="secondary"
                 size="md"
-                className="ml-auto"
                 onClick={() =>
                   void copy(
                     joinNotices(
-                      data.rows.map((r) => noticeOf(data, r, academyName)),
+                      data.rows.map((r) => noticeOf(data, r, greeting)),
                     ),
                   )
                 }
@@ -456,7 +524,7 @@ export function AttendanceScreen() {
       {body}
       <NoticeModal
         title={noticeRow ? `${noticeRow.name} 안내문` : "안내문"}
-        text={data && noticeRow ? noticeOf(data, noticeRow, academyName) : null}
+        text={data && noticeRow ? noticeOf(data, noticeRow, greeting) : null}
         onClose={() => setNoticeFor(null)}
       />
     </div>

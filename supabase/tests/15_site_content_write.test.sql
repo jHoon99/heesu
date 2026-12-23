@@ -3,7 +3,7 @@
 begin;
 set local client_min_messages = warning;
 create extension if not exists pgtap with schema extensions;
-select plan(37);
+select plan(39);
 
 insert into auth.users (id, email) values
   ('00000000-0000-4000-8000-00000000a015', 'admin15@example.test'),
@@ -30,6 +30,8 @@ select lives_ok($$insert into public.site_content (key, value) values ('contact'
   on conflict (key) do update set value = excluded.value$$, 'contact 정상 upsert');
 select lives_ok($$insert into public.site_content (key, value) values ('legal', '{"academy_name":"a","registration_no":"r","subjects":"s","tuition_notice":"t"}')
   on conflict (key) do update set value = excluded.value$$, 'legal 정상 upsert');
+select lives_ok($$insert into public.site_content (key, value) values ('legal', '{"academy_name":"a","notice_greeting":"안녕하세요, 희수영어 원장입니다."}')
+  on conflict (key) do update set value = excluded.value$$, 'legal 안내문 첫 줄 upsert');
 select lives_ok($$insert into public.site_content (key, value) values ('points_goal', '30')
   on conflict (key) do update set value = excluded.value$$, 'points_goal 30');
 select lives_ok($$update public.site_content set value = '1' where key = 'points_goal'$$, 'points_goal 1');
@@ -55,6 +57,7 @@ insert into bad values
   ('points_goal 1.5', 'points_goal', '1.5'),
   ('points_goal 문자열', 'points_goal', '"30"'),
   ('points_goal jsonb null', 'points_goal', 'null'),
+  ('legal 안내문 첫 줄 81자', 'legal', jsonb_build_object('notice_greeting', repeat('가', 81))),
   ('제어 문자', 'notice', '{"body":"a\u0007b"}'),
   ('9000바이트', 'notice', jsonb_build_object('body', repeat('a', 9000)));
 

@@ -73,6 +73,7 @@ describe("write schemas", () => {
       registrationNo: "1",
       subjects: "",
       tuitionNotice: "게시",
+      noticeGreeting: " 안녕하세요, 희수영어 원장입니다. ",
     };
     const out = legalWriteSchema.parse(form);
     expect(out).toEqual({
@@ -80,12 +81,14 @@ describe("write schemas", () => {
       registration_no: "1",
       subjects: null,
       tuition_notice: "게시",
+      notice_greeting: "안녕하세요, 희수영어 원장입니다.",
     });
     expect(parseSiteContent([{ key: "legal", value: out }]).legal).toEqual({
       academyName: "희수",
       registrationNo: "1",
       subjects: null,
       tuitionNotice: "게시",
+      noticeGreeting: "안녕하세요, 희수영어 원장입니다.",
     });
   });
 

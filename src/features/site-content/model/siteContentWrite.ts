@@ -29,6 +29,7 @@ export type EditableSiteContent = {
     registrationNo: string;
     subjects: string;
     tuitionNotice: string;
+    noticeGreeting: string;
   };
   pointsGoal: string;
   about: { intro: string; items: EditableAboutLink[] };
@@ -118,6 +119,7 @@ export function readEditable(
       registrationNo: str(legal.registration_no),
       subjects: str(legal.subjects),
       tuitionNotice: str(legal.tuition_notice),
+      noticeGreeting: str(legal.notice_greeting),
     },
     pointsGoal:
       typeof goal === "number" && Number.isInteger(goal) ? String(goal) : "",
@@ -214,12 +216,14 @@ export const legalWriteSchema = z
     registrationNo: line(40),
     subjects: line(40),
     tuitionNotice: multi(500),
+    noticeGreeting: line(80),
   })
   .transform((v) => ({
     academy_name: v.academyName,
     registration_no: v.registrationNo,
     subjects: v.subjects,
     tuition_notice: v.tuitionNotice,
+    notice_greeting: v.noticeGreeting,
   }));
 
 const GOAL_MESSAGE = "목표는 1~10000 사이 숫자로 입력해 주세요.";
