@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { CONTROL_CHAR_MESSAGE, hasControlChars } from "@/core/text";
+import { shiftMonth } from "@/design-system";
 import { toLocalDateKey } from "@/features/sessions";
 
 export type PaymentRecord = {
@@ -30,15 +31,7 @@ function parts(key: string): [number, number] {
   return [Number(y), Number(m)];
 }
 
-function keyOf(year: number, month: number): string {
-  return `${String(year).padStart(4, "0")}-${String(month).padStart(2, "0")}`;
-}
 
-export function shiftMonth(key: string, n: number): string {
-  const [y, m] = parts(key);
-  const index = y * 12 + (m - 1) + n;
-  return keyOf(Math.floor(index / 12), (((index % 12) + 12) % 12) + 1);
-}
 
 /** 끝 달 포함 `size`개월, 오래된 달부터. */
 export function monthWindow(end: string, size = 6): string[] {

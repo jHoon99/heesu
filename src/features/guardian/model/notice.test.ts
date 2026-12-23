@@ -97,4 +97,10 @@ describe("joinNotices", () => {
   it("안내문 사이에 빈 줄 두 개를 둬요", () => {
     expect(joinNotices(["a", "b"])).toBe("a\n\n\nb");
   });
+
+  it("greets without a name when the academy name is empty", () => {
+    expect(buildNotice({ ...base, academyName: " " }).split("\n")[0]).toBe(
+      "안녕하세요.",
+    );
+  });
 });

@@ -34,8 +34,9 @@ const graded = (grade: string, text: string | null) => {
  */
 export function buildNotice(n: NoticeInput): string {
   const [, m, d] = n.date.split("-").map(Number);
+  const academy = n.academyName.trim();
   const lines = [
-    `안녕하세요, ${n.academyName.trim()}입니다.`,
+    academy === "" ? "안녕하세요." : `안녕하세요, ${academy}입니다.`,
     `${m}/${d} 학습 후 안내입니다.`,
     `< ${n.studentName} 학생 >`,
   ];

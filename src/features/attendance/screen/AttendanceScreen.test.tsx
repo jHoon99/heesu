@@ -79,6 +79,7 @@ vi.mock("../state/useGrid", async (orig) => ({
     return {
       data: gridData,
       isPending: gridData === undefined,
+      isFetchedAfterMount: gridData !== undefined,
       isError: false,
     };
   },

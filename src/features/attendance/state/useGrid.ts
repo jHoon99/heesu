@@ -33,6 +33,8 @@ export function useGrid(sessionId: string | null) {
     queryKey: attendanceKeys.grid(sessionId ?? ""),
     queryFn: () => getGrid(sessionId as string),
     enabled: sessionId !== null,
+    // 격자는 저장할 때 행 전체를 보내니, 다른 곳에서 바꾼 값을 덮지 않게 들어올 때마다 새로 받아요.
+    refetchOnMount: "always",
   });
 }
 

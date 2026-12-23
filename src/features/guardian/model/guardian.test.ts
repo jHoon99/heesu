@@ -96,6 +96,15 @@ describe("parseGuardianView", () => {
       "B : 어순체화 암기",
     ]);
   });
+  it("still renders when the view lacks the notice fields", () => {
+    const older: Record<string, unknown> = { ...raw };
+    delete older.academy_name;
+    delete older.notices;
+    const v = parseGuardianView(older);
+    expect(v.notices).toEqual([]);
+    expect(v.records).toHaveLength(1);
+  });
+
   it("throws on a different shape", () => {
     expect(() =>
       parseGuardianView({

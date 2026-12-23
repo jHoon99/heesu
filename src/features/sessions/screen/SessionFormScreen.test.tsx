@@ -116,6 +116,18 @@ describe("SessionFormScreen", () => {
     expect(cell("VOCA 교재").value).toBe("직접");
   });
 
+  it("keeps a book cell empty after typing over it and deleting that too", async () => {
+    search = new URLSearchParams(`class=${X}`);
+    previous.mockResolvedValue({ word: null, grammar: "문법책", reading: null });
+    const user = setup("new");
+    await waitFor(() => expect(cell("Grammar 교재").value).toBe("문법책"));
+    await user.clear(cell("Grammar 교재"));
+    await user.type(cell("Grammar 교재"), "x");
+    await user.clear(cell("Grammar 교재"));
+    await new Promise((r) => setTimeout(r, 20));
+    expect(cell("Grammar 교재").value).toBe("");
+  });
+
   it("shows the duplicate-date message on the date field for 23505", async () => {
     search = new URLSearchParams(`class=${X}`);
     create.mockRejectedValue({ code: "23505" });

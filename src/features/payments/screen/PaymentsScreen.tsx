@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { Badge, Button, Card } from "@/design-system";
+import { Badge, Button, Card, shiftMonth } from "@/design-system";
 import { classifyError } from "@/core/supabase/error";
 import { PaymentCell } from "../components/PaymentCell";
 import { PaymentEditModal } from "../components/PaymentEditModal";
@@ -11,7 +11,6 @@ import {
   monthLabel,
   monthWindow,
   rangeLabel,
-  shiftMonth,
 } from "../model/payments";
 import { usePayableStudents, usePayments } from "../state/usePayments";
 

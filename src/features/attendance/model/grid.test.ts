@@ -1,7 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
   EMPTY_GRADES,
-  formatSubmittedAt,
   nextAttempt,
   normalizeGrades,
   patchRow,
@@ -96,8 +95,3 @@ describe("patchRow", () => {
   });
 });
 
-describe("formatSubmittedAt", () => {
-  it("shows Seoul time", () => {
-    expect(formatSubmittedAt("2026-11-04T06:30:00Z")).toBe("11/4 15:30");
-  });
-});

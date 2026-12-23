@@ -47,8 +47,9 @@ const text = z.string().nullable();
 const viewSchema = z.object({
   name: z.string(),
   today: dateKey,
-  academy_name: z.string(),
-  notices: z.array(
+  academy_name: z.string().default(""),
+  notices: z
+    .array(
     z.object({
       date: dateKey,
       class_name: z.string(),
@@ -63,7 +64,8 @@ const viewSchema = z.object({
       homework_reading: text,
       parent_comment: text,
     }),
-  ),
+    )
+    .default([]),
   records: z.array(
     z.object({
       date: dateKey,

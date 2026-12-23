@@ -170,19 +170,4 @@ export function phrasesFor(
     .slice(0, PHRASE_LIST_SIZE);
 }
 
-const SEOUL_TIME = new Intl.DateTimeFormat("ko-KR", {
-  timeZone: "Asia/Seoul",
-  month: "numeric",
-  day: "numeric",
-  hour: "2-digit",
-  minute: "2-digit",
-  hourCycle: "h23",
-});
 
-/** 제출 시각을 서울 시간 "11/4 15:30"으로 보여줘요. */
-export function formatSubmittedAt(iso: string): string {
-  const p = Object.fromEntries(
-    SEOUL_TIME.formatToParts(new Date(iso)).map((x) => [x.type, x.value]),
-  );
-  return `${p.month}/${p.day} ${p.hour}:${p.minute}`;
-}

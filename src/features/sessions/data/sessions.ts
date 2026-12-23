@@ -13,7 +13,7 @@ import {
 
 export async function listClassSessions(
   classId: string,
-  limit = 50,
+  limit = 500,
 ): Promise<Session[]> {
   const { data, error } = await supabase
     .from("sessions")

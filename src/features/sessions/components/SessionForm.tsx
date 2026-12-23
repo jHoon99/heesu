@@ -49,7 +49,7 @@ export function SessionForm({
     handleSubmit,
     setValue,
     control,
-    formState: { errors, dirtyFields },
+    formState: { errors },
   } = useForm<SessionFormInput, unknown, SessionFormOutput>({
     resolver: zodResolver(sessionFormSchema),
     mode: "onSubmit",
@@ -63,7 +63,8 @@ export function SessionForm({
     mode === "new" && classId !== "" ? classId : null,
     mode === "new" && DATE_RE.test(date) ? date : null,
   );
-  const bookTouched = dirtyFields.book !== undefined;
+  // dirtyFields는 값이 기본값과 같아지면 풀려서, 채워 준 교재를 지우면 다시 채워 버려요. 그래서 손댄 적이 있는지만 기억해요.
+  const [bookTouched, setBookTouched] = useState(false);
   useEffect(() => {
     if (mode !== "new" || bookTouched || previous.data === undefined) return;
     for (const p of PARTS) setValue(`book.${p}`, previous.data?.[p] ?? "");
@@ -159,7 +160,11 @@ export function SessionForm({
                         errors[c.key]?.[p] !== undefined ? true : undefined
                       }
                       className={c.key !== "book" ? "min-h-20 py-2" : undefined}
-                      {...register(`${c.key}.${p}`)}
+                      {...register(`${c.key}.${p}`, {
+                        onChange: () => {
+                          if (c.key === "book") setBookTouched(true);
+                        },
+                      })}
                     />
                   </td>
                 ))}

@@ -82,11 +82,16 @@ export function useSaveLessonNote() {
       studentId: string;
       note: string | null;
     }) => saveLessonNote(vars.sessionId, vars.studentId, vars.note),
-    onSettled: () =>
+    onSettled: (_data, _error, vars) =>
       Promise.all([
-        client.invalidateQueries({ queryKey: sessionKeys.all }),
-        // 출결·숙제 격자의 메모 열도 같은 값이에요(attendanceKeys.all과 같은 값).
-        client.invalidateQueries({ queryKey: ["attendance"] }),
+        client.invalidateQueries({ queryKey: sessionKeys.notes(vars.sessionId) }),
+        client.invalidateQueries({
+          queryKey: ["sessions", "lessons", vars.studentId],
+        }),
+        // 출결·숙제 격자의 메모 열도 같은 값이에요(attendanceKeys.grid와 같은 값).
+        client.invalidateQueries({
+          queryKey: ["attendance", "grid", vars.sessionId],
+        }),
       ]),
   });
 }

@@ -1,6 +1,7 @@
 import { addDays, format, getISODay, isValid, parseISO } from "date-fns";
 import { z } from "zod";
 import { CONTROL_CHAR_MESSAGE, hasControlChars } from "@/core/text";
+import { shiftMonth } from "@/design-system";
 import { DAY_LABELS, type ScheduleSlot } from "@/features/classes";
 
 /** 단어·문법·독해 세 칸(교재·수업 내용·숙제가 같은 모양). */
@@ -118,10 +119,7 @@ export function parseMonth(raw: string | null, todayKey: string): string {
 
 /** 그 달의 첫날과 다음 달 첫날(`date >= from and date < to`). */
 export function monthRange(month: string): { from: string; to: string } {
-  const [y, m] = month.split("-").map(Number) as [number, number];
-  const next =
-    m === 12 ? `${y + 1}-01` : `${y}-${String(m + 1).padStart(2, "0")}`;
-  return { from: `${month}-01`, to: `${next}-01` };
+  return { from: `${month}-01`, to: `${shiftMonth(month, 1)}-01` };
 }
 
 function longText(max: number, tooLong: string) {

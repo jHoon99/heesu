@@ -12,6 +12,7 @@ export {
   parseSessionRow,
   hasText,
   monthRange,
+  noteTextSchema,
   PARTS,
   PART_LABELS,
   SESSION_COLUMNS,

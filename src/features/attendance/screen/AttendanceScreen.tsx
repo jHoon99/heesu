@@ -6,7 +6,6 @@ import { useEffect, useState, type ReactNode } from "react";
 import { FileText, Plus } from "lucide-react";
 import { classifyError } from "@/core/supabase/error";
 import { saveErrorMessage } from "@/core/supabase/saveNotApplied";
-import { CONTROL_CHAR_MESSAGE, hasControlChars } from "@/core/text";
 import {
   Button,
   Input,
@@ -17,10 +16,12 @@ import {
   useToast,
 } from "@/design-system";
 import { useClasses } from "@/features/classes";
+import { formatSubmittedAt } from "@/features/homework";
 import { buildNotice, joinNotices } from "@/features/guardian";
 import {
   dayLabelOf,
   formatShortDate,
+  noteTextSchema,
   toLocalDateKey,
   useClassSessions,
   useStartSession,
@@ -30,7 +31,6 @@ import { AttendanceCell } from "../components/AttendanceCell";
 import { GradeCell } from "../components/GradeCell";
 import { NoticeModal, useCopy } from "../components/NoticeModal";
 import {
-  formatSubmittedAt,
   MARK_OPTIONS,
   nextAttempt,
   normalizeGrades,
@@ -122,13 +122,13 @@ function MemoCell({
       error={error ?? undefined}
       onChange={(e) => setDraft(e.target.value)}
       onBlur={() => {
-        const next = draft.trim();
-        if (hasControlChars(next)) {
-          setError(CONTROL_CHAR_MESSAGE);
+        const parsed = noteTextSchema.safeParse(draft);
+        if (!parsed.success) {
+          setError(parsed.error.issues[0]?.message ?? null);
           return;
         }
         setError(null);
-        if (next !== (value ?? "")) onSave(next === "" ? null : next);
+        if (parsed.data !== value) onSave(parsed.data);
       }}
       onKeyDown={(e) => {
         if (e.key === "Enter") e.currentTarget.blur();
@@ -372,7 +372,7 @@ export function AttendanceScreen() {
       main = <Empty>수업 없음</Empty>;
     } else if (grid.isError && grid.data === undefined) {
       main = <Alert error={grid.error} />;
-    } else if (grid.data === undefined) {
+    } else if (grid.data === undefined || !grid.isFetchedAfterMount) {
       main = <Loading />;
     } else if (data === null || data.rows.length === 0) {
       main = <Empty>학생 없음</Empty>;

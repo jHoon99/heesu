@@ -7,16 +7,11 @@ import {
   monthWindow,
   paymentFormSchema,
   rangeLabel,
-  shiftMonth,
   type PayableStudent,
   type PaymentRecord,
 } from "./payments";
 
 describe("month helpers", () => {
-  it("shifts across year boundaries", () => {
-    expect(shiftMonth("2026-01", -1)).toBe("2025-12");
-    expect(shiftMonth("2026-12", 1)).toBe("2027-01");
-  });
   it("builds a 6 month window oldest first", () => {
     expect(monthWindow("2026-11")).toEqual([
       "2026-06",
