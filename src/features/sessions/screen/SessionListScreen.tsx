@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
-import { Plus } from "lucide-react";
+import { ChevronRight, Plus } from "lucide-react";
 import { Button, MonthNav, buttonVariants } from "@/design-system";
 import { classifyError } from "@/core/supabase/error";
 import { useClasses } from "@/features/classes";
@@ -109,6 +109,9 @@ export function SessionListScreen() {
                       {h}
                     </th>
                   ))}
+                  <th scope="col" className="w-8">
+                    <span className="sr-only">열기</span>
+                  </th>
                 </tr>
               </thead>
               <tbody>
@@ -128,6 +131,9 @@ export function SessionListScreen() {
                     <TrioCell value={s.book} />
                     <TrioCell value={s.content} />
                     <TrioCell value={s.homework} />
+                    <td className="w-8 pt-2 pr-2 align-top text-text-subtle">
+                      <ChevronRight aria-hidden className="size-4" />
+                    </td>
                   </tr>
                 ))}
               </tbody>

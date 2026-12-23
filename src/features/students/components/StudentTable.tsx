@@ -1,5 +1,7 @@
 "use client";
 
+import { ChevronRight } from "lucide-react";
+
 import { Badge } from "@/design-system";
 import {
   STATUS_LABELS,
@@ -38,6 +40,9 @@ export function StudentTable({
                 {h}
               </th>
             ))}
+            <th scope="col" className="w-8">
+              <span className="sr-only">열기</span>
+            </th>
           </tr>
         </thead>
         <tbody>
@@ -69,6 +74,9 @@ export function StudentTable({
                 {points === null ? "-" : `${points[s.id] ?? 0}점`}
               </td>
               <td className="px-4">{s.joinedAt}</td>
+              <td className="w-8 pr-2 text-text-subtle">
+                <ChevronRight aria-hidden className="size-4" />
+              </td>
             </tr>
           ))}
         </tbody>

@@ -94,7 +94,7 @@ export function AdminMaterialsScreen() {
 
   return (
     <div className="flex max-w-[720px] min-w-0 flex-col gap-4">
-      <h1 className="font-serif text-h2 text-text">학습 자료실</h1>
+      <h1 className="font-serif text-h2 text-text">자료실</h1>
       {body}
     </div>
   );

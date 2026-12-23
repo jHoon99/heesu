@@ -69,21 +69,21 @@ describe("HomeworkScreen", () => {
       item("a", { submittedAt: "2026-11-04T06:30:00Z" }),
     ]);
     setup();
-    expect(await screen.findByText("제출 11/4 15:30")).toBeVisible();
-    expect(screen.queryByRole("button", { name: "제출했어요" })).toBeNull();
+    expect(await screen.findByText("제출함 11/4 15:30")).toBeVisible();
+    expect(screen.queryByRole("button", { name: "제출하기" })).toBeNull();
   });
 
   it("submits once even if clicked twice while pending", async () => {
     list.mockResolvedValue([item("a")]);
     submit.mockReturnValue(new Promise(() => {}));
     const user = setup();
-    const button = await screen.findByRole("button", { name: "제출했어요" });
+    const button = await screen.findByRole("button", { name: "제출하기" });
     await user.dblClick(button);
     await waitFor(() =>
-      expect(screen.queryByRole("button", { name: "제출했어요" })).toBeNull(),
+      expect(screen.queryByRole("button", { name: "제출하기" })).toBeNull(),
     );
     expect(submit).toHaveBeenCalledTimes(1);
-    expect(screen.getByText(/^제출 /)).toBeInTheDocument();
+    expect(screen.getByText(/^제출함 /)).toBeInTheDocument();
   });
 
   it("shows the empty message", async () => {

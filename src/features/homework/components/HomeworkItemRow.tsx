@@ -44,12 +44,12 @@ export function HomeworkItemRow({
           aria-busy={submitting}
           onClick={() => onSubmit(item.sessionId)}
         >
-          제출했어요
+          제출하기
         </Button>
       ) : item.submittedAt ? (
         <p className="flex items-center gap-1 text-body-sm text-text-muted">
           <Check aria-hidden className="size-4" />
-          제출 {formatSubmittedAt(item.submittedAt)}
+          제출함 {formatSubmittedAt(item.submittedAt)}
         </p>
       ) : null}
     </div>

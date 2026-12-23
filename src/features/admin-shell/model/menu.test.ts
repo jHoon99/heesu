@@ -21,7 +21,6 @@ describe("ADMIN_MENU", () => {
       "상담",
       "수납",
       "홈페이지 관리",
-      "설정",
     ]);
     expect(
       ADMIN_MENU.filter((e) => "group" in e).map(

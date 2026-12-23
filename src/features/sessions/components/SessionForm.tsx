@@ -125,9 +125,9 @@ export function SessionForm({
         />
       </div>
 
-      <div className="overflow-x-auto">
-        <table className="w-full min-w-[640px] table-fixed border-collapse text-table">
-          <thead>
+      <div className="sm:overflow-x-auto">
+        <table className="w-full border-collapse text-table max-sm:block sm:min-w-[640px] sm:table-fixed">
+          <thead className="max-sm:hidden">
             <tr className="h-9 text-left text-caption text-text-muted">
               <th scope="col" className="w-24 font-medium" />
               <th scope="col" className="w-1/4 px-1 font-medium">
@@ -141,17 +141,20 @@ export function SessionForm({
               </th>
             </tr>
           </thead>
-          <tbody>
+          <tbody className="max-sm:block">
             {PARTS.map((p) => (
-              <tr key={p} className="align-top">
+              <tr key={p} className="align-top max-sm:mb-4 max-sm:block">
                 <th
                   scope="row"
-                  className="pt-3 text-left text-label font-semibold text-text"
+                  className="pt-3 text-left text-label font-semibold text-text max-sm:block max-sm:pt-0 max-sm:pb-1"
                 >
                   {PART_LABELS[p]}
                 </th>
                 {COLUMNS.map((c) => (
-                  <td key={c.key} className="p-1">
+                  <td key={c.key} className="p-1 max-sm:block">
+                    <span className="text-caption text-text-muted sm:hidden">
+                      {c.label}
+                    </span>
                     <Input
                       size="md"
                       multiline={c.key !== "book"}

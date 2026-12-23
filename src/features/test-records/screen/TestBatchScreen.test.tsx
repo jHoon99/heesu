@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { render, screen, waitFor } from "@testing-library/react";
+import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { ToastProvider } from "@/design-system";
@@ -174,6 +174,10 @@ describe("TestBatchScreen", () => {
     ]);
     const user = setup();
     await user.click(await screen.findByRole("button", { name: "삭제" }));
+    expect(remove).not.toHaveBeenCalled();
+    const dialog = await screen.findByRole("dialog", { name: "테스트 삭제" });
+    expect(dialog).toHaveTextContent("2명의 점수를 지워요");
+    await user.click(within(dialog).getByRole("button", { name: "삭제" }));
     await waitFor(() =>
       expect(remove.mock.calls[0]?.[0]).toEqual(["ra", "rb"]),
     );

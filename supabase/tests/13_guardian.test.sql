@@ -5,7 +5,7 @@
 begin;
 set local client_min_messages = warning;
 create extension if not exists pgtap with schema extensions;
-select plan(83);
+select plan(81);
 
 -- 시드는 테스트 파일 사이에 남아 있다. 세는 테이블은 비우고 시작한다(rollback으로 되돌린다).
 delete from public.guardian_tokens;
@@ -182,9 +182,8 @@ select is((select array_agg((e ->> 'date')::date order by ord)
   ARRAY[(now() at time zone 'Asia/Seoul')::date,
         (now() at time zone 'Asia/Seoul')::date - 8,
         (now() at time zone 'Asia/Seoul')::date - 10,
-        (now() at time zone 'Asia/Seoul')::date - 15,
-        (now() at time zone 'Asia/Seoul')::date - 27],
-  '조회: records = t, t-8, t-10, t-15, t-27 (내림차순; t-28·미래·행 없는 배정 전 수업 없음)');
+        (now() at time zone 'Asia/Seoul')::date - 15],
+  '조회: records = t, t-8, t-10, t-15 (내림차순; t-27은 출결·숙제 행이 없어 빠짐, t-28·미래·행 없는 수업 없음)');
 select is((select array_agg(distinct k order by k)
              from jsonb_array_elements(current_setting('test.view')::jsonb -> 'records') e, jsonb_object_keys(e) k),
   ARRAY['attendance', 'class_name', 'date', 'homework_grade'], '조회: records 항목 키');
@@ -202,8 +201,6 @@ select is(current_setting('test.view')::jsonb -> 'records' -> 3,
   jsonb_build_object('date', (now() at time zone 'Asia/Seoul')::date - 15, 'class_name', '가짜 링크반 Z',
                      'attendance', 'none', 'homework_grade', 'A'),
   '조회: 지금 소속이 아닌 반이라도 A 등급 행이 있으면 들어간다 (Z t-15)');
-select is(current_setting('test.view')::jsonb -> 'records' -> 4 ->> 'attendance', 'none', '조회: t-27 출결 none');
-select is(current_setting('test.view')::jsonb -> 'records' -> 4 ->> 'homework_grade', null, '조회: t-27 과제 등급 없음');
 select ok(position('absent' in current_setting('test.view')) = 0, '조회: B의 absent가 섞이지 않는다');
 select is(current_setting('test.view')::jsonb -> 'notices',
   jsonb_build_array(jsonb_build_object(

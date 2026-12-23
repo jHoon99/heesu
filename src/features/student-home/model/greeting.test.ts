@@ -23,10 +23,10 @@ describe("callName", () => {
 
 describe("greeting", () => {
   it("greets by call name", () => {
-    expect(greeting("김하늘")).toBe("하늘아, 오늘도 한 문장씩!");
+    expect(greeting("김하늘")).toBe("하늘아");
   });
   it("omits the name when empty", () => {
-    expect(greeting("")).toBe("오늘도 한 문장씩!");
+    expect(greeting("")).toBe("나의 수업");
   });
 });
 

@@ -176,6 +176,7 @@ export function TodayScreen() {
         <Stat
           label="오늘 수업"
           value={classes.data === undefined ? "-" : `${rows.length}개`}
+          href="/admin/attendance"
         />
         <Stat
           label="미답변 질문"

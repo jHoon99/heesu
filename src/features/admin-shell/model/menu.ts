@@ -9,7 +9,6 @@ import {
   PanelsTopLeft,
   Phone,
   Receipt,
-  Settings,
   Trophy,
   Users,
   Video,
@@ -95,7 +94,6 @@ export const ADMIN_MENU: MenuEntry[] = [
     href: "/admin/site",
     icon: PanelsTopLeft,
   },
-  { value: "settings", label: "설정", href: "/admin/settings", icon: Settings },
 ];
 
 const ITEMS = ADMIN_MENU.filter((e): e is MenuItem => "value" in e);

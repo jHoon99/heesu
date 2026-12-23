@@ -1,7 +1,7 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { Plus } from "lucide-react";
+import { ChevronRight, Plus } from "lucide-react";
 import { Button, Card } from "@/design-system";
 import { classifyError } from "@/core/supabase/error";
 import { formatSchedule, LEVEL_LABELS } from "../model/classes";
@@ -53,6 +53,9 @@ export function ClassListScreen() {
                     {h}
                   </th>
                 ))}
+                <th scope="col" className="w-8">
+                  <span className="sr-only">열기</span>
+                </th>
               </tr>
             </thead>
             <tbody>
@@ -73,6 +76,9 @@ export function ClassListScreen() {
                     {c.capacity === null ? "제한 없음" : `${c.capacity}명`}
                   </td>
                   <td className="px-4">{c.memberCount}명</td>
+                  <td className="w-8 pr-2 text-text-subtle">
+                    <ChevronRight aria-hidden className="size-4" />
+                  </td>
                 </tr>
               ))}
             </tbody>

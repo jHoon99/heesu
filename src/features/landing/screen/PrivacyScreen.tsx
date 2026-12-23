@@ -91,7 +91,7 @@ export function PrivacyScreen() {
                 </li>
                 <li>
                   수강생 정보는 퇴원할 때 파기해요. 법령에 따라 보존해야 하는
-                  기록은 <Blank>보존 기간</Blank> 동안 보관해요.
+                  기록은 <Blank>확인 중</Blank> 동안 보관해요.
                 </li>
                 <li>접근 기록은 1년 동안 보관해요.</li>
                 <li>백업은 7일 동안 보관해요.</li>
@@ -102,21 +102,23 @@ export function PrivacyScreen() {
               <List>
                 <li>
                   Supabase: 데이터 저장과 로그인. 저장 위치는 서울 리전이에요.
-                  이전 국가 <Blank>국가</Blank>, 이전 항목 <Blank>항목</Blank>,
-                  보유 기간 <Blank>기간</Blank>
+                  이전 국가 <Blank>확인 중</Blank>, 이전 항목{" "}
+                  <Blank>확인 중</Blank>, 보유 기간 <Blank>확인 중</Blank>
                 </li>
                 <li>
                   Cloudflare: 웹사이트 전송과 자동 입력 방지. 이전 국가{" "}
-                  <Blank>국가</Blank>, 이전 항목 <Blank>항목</Blank>, 보유 기간{" "}
-                  <Blank>기간</Blank>
+                  <Blank>확인 중</Blank>, 이전 항목 <Blank>확인 중</Blank>, 보유
+                  기간 <Blank>확인 중</Blank>
                 </li>
                 <li>
-                  Sentry: 오류 기록 (도입 예정). 이전 국가 <Blank>국가</Blank>,
-                  이전 항목 <Blank>항목</Blank>, 보유 기간 <Blank>기간</Blank>
+                  Sentry: 오류 기록 (도입 예정). 이전 국가{" "}
+                  <Blank>확인 중</Blank>, 이전 항목 <Blank>확인 중</Blank>, 보유
+                  기간 <Blank>확인 중</Blank>
                 </li>
                 <li>
-                  솔라피: 알림톡 발송 (도입 예정). 이전 국가 <Blank>국가</Blank>
-                  , 이전 항목 <Blank>항목</Blank>, 보유 기간 <Blank>기간</Blank>
+                  솔라피: 알림톡 발송 (도입 예정). 이전 국가{" "}
+                  <Blank>확인 중</Blank>, 이전 항목 <Blank>확인 중</Blank>, 보유
+                  기간 <Blank>확인 중</Blank>
                 </li>
               </List>
             </Section>

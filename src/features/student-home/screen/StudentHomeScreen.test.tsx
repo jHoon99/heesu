@@ -26,9 +26,7 @@ describe("StudentHomeScreen", () => {
 
   it("shows greeting, schedule and homework, without points or new videos", () => {
     render(<StudentHomeScreen />);
-    expect(
-      screen.getByRole("heading", { name: "하늘아, 오늘도 한 문장씩!" }),
-    ).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: "하늘아" })).toBeInTheDocument();
     expect(
       screen.getByRole("heading", { name: "수업 일정" }),
     ).toBeInTheDocument();

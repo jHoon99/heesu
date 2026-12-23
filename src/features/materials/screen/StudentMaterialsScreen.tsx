@@ -50,7 +50,7 @@ export function StudentMaterialsScreen() {
 
   return (
     <div className="flex min-w-0 flex-col gap-4">
-      <h1 className="text-h1 text-text">학습 자료실</h1>
+      <h1 className="text-h1 text-text">자료실</h1>
       {body}
     </div>
   );

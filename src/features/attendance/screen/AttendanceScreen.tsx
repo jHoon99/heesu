@@ -21,6 +21,7 @@ import { buildNotice, defaultGreeting, joinNotices } from "@/features/guardian";
 import {
   dayLabelOf,
   formatShortDate,
+  isoDayOf,
   noteTextSchema,
   toLocalDateKey,
   useClassSessions,
@@ -147,6 +148,7 @@ function GreetingInput({
           save.mutate(
             { key: "legal", value: parsed.data },
             {
+              onSuccess: () => toast.show({ message: "저장했어요." }),
               onError: (e) =>
                 toast.show({ tone: "danger", message: saveErrorMessage(e) }),
             },
@@ -207,150 +209,181 @@ function GridTable({
   const save = useSaveRow(grid.session.id);
   const phrases = usePhrases().data ?? [];
   const deletePhrase = useDeletePhrase();
+  const unmarked = grid.rows.filter((r) => r.att === "none");
 
   return (
-    <div className="overflow-x-auto rounded-lg border border-border bg-bg-surface-raised">
-      <table className="w-full min-w-[980px] border-collapse text-table">
-        <thead>
-          <tr className="h-10 border-b border-border text-left text-caption text-text-muted">
-            {HEADERS.map((h) => (
-              <th key={h} scope="col" className="px-2 font-medium">
-                {h}
-              </th>
-            ))}
-          </tr>
-        </thead>
-        <tbody>
-          {grid.rows.map((row) => {
-            const put = (patch: RowPatch, previous: RowPatch) =>
+    <div className="flex flex-col gap-2">
+      {unmarked.length > 0 ? (
+        <Button
+          variant="secondary"
+          size="sm"
+          className="self-start"
+          onClick={() => {
+            for (const r of unmarked)
               save.mutate({
-                studentId: row.studentId,
-                studentName: row.name,
-                patch,
-                previous,
+                studentId: r.studentId,
+                studentName: r.name,
+                patch: { att: "present" },
+                previous: { att: r.att },
               });
-            const setGrades = (next: Partial<Grades>) =>
-              put(
-                { grades: normalizeGrades({ ...row.grades, ...next }) },
-                { grades: row.grades },
-              );
-            const g = row.grades;
-            return (
-              <tr
-                key={row.studentId}
-                className="border-b border-border align-top last:border-b-0"
-              >
+          }}
+        >
+          전원 출석
+        </Button>
+      ) : null}
+      <div className="overflow-x-auto rounded-lg border border-border bg-bg-surface-raised">
+        <table className="w-full min-w-[980px] border-collapse text-table">
+          <thead>
+            <tr className="h-10 border-b border-border text-left text-caption text-text-muted">
+              {HEADERS.map((h, i) => (
                 <th
-                  scope="row"
-                  className="px-2 py-2 text-left font-normal whitespace-nowrap"
+                  key={h}
+                  scope="col"
+                  className={
+                    i === 0
+                      ? "sticky left-0 z-10 bg-bg-surface-raised px-2 font-medium"
+                      : "px-2 font-medium"
+                  }
                 >
-                  <div className="text-text">{row.name}</div>
-                  <div className="text-caption text-text-muted">
-                    {row.grade}
-                  </div>
-                  {row.submittedAt ? (
-                    <div className="hs-num text-caption text-text-brand">
-                      제출 {formatSubmittedAt(row.submittedAt)}
-                    </div>
-                  ) : null}
+                  {h}
                 </th>
-                <td className="px-2 py-2">
-                  <AttendanceCell
-                    name={row.name}
-                    value={row.att}
-                    onChange={(att) => put({ att }, { att: row.att })}
-                  />
-                </td>
-                <td className="px-2 py-2">
-                  <div className="flex flex-col items-start gap-1">
-                    <Segmented
-                      ariaLabel={`${row.name} 단어`}
-                      options={[...WORD_OPTIONS]}
-                      value={g.word}
-                      onChange={(word) =>
-                        setGrades({ word, wordAttempt: null })
-                      }
-                    />
-                    {g.word === "pass" ? (
-                      <button
-                        type="button"
-                        aria-label={`${row.name} 단어 ${g.wordAttempt ?? 1}차, 누르면 다음 차수`}
-                        onClick={() =>
-                          setGrades({ wordAttempt: nextAttempt(g.wordAttempt) })
-                        }
-                        className="hs-num h-7 cursor-pointer rounded-sm border border-border px-2 text-caption text-text hover:border-border-strong"
-                      >
-                        {g.wordAttempt ?? 1}차
-                      </button>
+              ))}
+            </tr>
+          </thead>
+          <tbody>
+            {grid.rows.map((row) => {
+              const put = (patch: RowPatch, previous: RowPatch) =>
+                save.mutate({
+                  studentId: row.studentId,
+                  studentName: row.name,
+                  patch,
+                  previous,
+                });
+              const setGrades = (next: Partial<Grades>) =>
+                put(
+                  { grades: normalizeGrades({ ...row.grades, ...next }) },
+                  { grades: row.grades },
+                );
+              const g = row.grades;
+              return (
+                <tr
+                  key={row.studentId}
+                  className="border-b border-border align-top last:border-b-0"
+                >
+                  <th
+                    scope="row"
+                    className="sticky left-0 z-10 bg-bg-surface-raised px-2 py-2 text-left font-normal whitespace-nowrap"
+                  >
+                    <div className="text-text">{row.name}</div>
+                    <div className="text-caption text-text-muted">
+                      {row.grade}
+                    </div>
+                    {row.submittedAt ? (
+                      <div className="hs-num text-caption text-text-brand">
+                        제출 {formatSubmittedAt(row.submittedAt)}
+                      </div>
                     ) : null}
-                  </div>
-                </td>
-                {(
-                  [
-                    ["grammar", "문법"],
-                    ["reading", "독해"],
-                    ["exam", "내신"],
-                  ] as const
-                ).map(([field, label]) => (
-                  <td key={field} className="px-2 py-2">
-                    <Segmented
-                      ariaLabel={`${row.name} ${label}`}
-                      options={[...MARK_OPTIONS]}
-                      value={g[field]}
-                      onChange={(v) => setGrades({ [field]: v })}
+                  </th>
+                  <td className="px-2 py-2">
+                    <AttendanceCell
+                      name={row.name}
+                      value={row.att}
+                      onChange={(att) => put({ att }, { att: row.att })}
                     />
                   </td>
-                ))}
-                <td className="w-44 px-2 py-2">
-                  <GradeCell
-                    key={`${g.homeworkGrade}:${g.homeworkText ?? ""}`}
-                    label={`${row.name} 과제 수행`}
-                    kind="homework"
-                    grade={g.homeworkGrade}
-                    text={g.homeworkText}
-                    phrases={phrases}
-                    onChange={(homeworkGrade, homeworkText) =>
-                      setGrades({ homeworkGrade, homeworkText })
-                    }
-                    onDeletePhrase={(id) => deletePhrase.mutate(id)}
-                  />
-                </td>
-                <td className="w-44 px-2 py-2">
-                  <GradeCell
-                    key={`${g.attitudeGrade}:${g.attitudeText ?? ""}`}
-                    label={`${row.name} 수업 태도`}
-                    kind="attitude"
-                    grade={g.attitudeGrade}
-                    text={g.attitudeText}
-                    phrases={phrases}
-                    onChange={(attitudeGrade, attitudeText) =>
-                      setGrades({ attitudeGrade, attitudeText })
-                    }
-                    onDeletePhrase={(id) => deletePhrase.mutate(id)}
-                  />
-                </td>
-                <td className="w-36 px-2 py-2">
-                  <MemoCell
-                    key={row.note ?? ""}
-                    name={row.name}
-                    value={row.note}
-                    onSave={(note) => put({ note }, { note: row.note })}
-                  />
-                </td>
-                <td className="px-2 py-2">
-                  <Button
-                    variant="ghost"
-                    size="sm"
-                    icon={FileText}
-                    aria-label={`${row.name} 안내문`}
-                    onClick={() => onNotice(row)}
-                  />
-                </td>
-              </tr>
-            );
-          })}
-        </tbody>
-      </table>
+                  <td className="px-2 py-2">
+                    <div className="flex flex-col items-start gap-1">
+                      <Segmented
+                        ariaLabel={`${row.name} 단어`}
+                        options={[...WORD_OPTIONS]}
+                        value={g.word}
+                        onChange={(word) =>
+                          setGrades({ word, wordAttempt: null })
+                        }
+                      />
+                      {g.word === "pass" ? (
+                        <button
+                          type="button"
+                          aria-label={`${row.name} 단어 ${g.wordAttempt ?? 1}차, 누르면 다음 차수`}
+                          onClick={() =>
+                            setGrades({
+                              wordAttempt: nextAttempt(g.wordAttempt),
+                            })
+                          }
+                          className="hs-num h-7 cursor-pointer rounded-sm border border-border px-2 text-caption text-text hover:border-border-strong"
+                        >
+                          {g.wordAttempt ?? 1}차
+                        </button>
+                      ) : null}
+                    </div>
+                  </td>
+                  {(
+                    [
+                      ["grammar", "문법"],
+                      ["reading", "독해"],
+                      ["exam", "내신"],
+                    ] as const
+                  ).map(([field, label]) => (
+                    <td key={field} className="px-2 py-2">
+                      <Segmented
+                        ariaLabel={`${row.name} ${label}`}
+                        options={[...MARK_OPTIONS]}
+                        value={g[field]}
+                        onChange={(v) => setGrades({ [field]: v })}
+                      />
+                    </td>
+                  ))}
+                  <td className="w-44 px-2 py-2">
+                    <GradeCell
+                      key={`${g.homeworkGrade}:${g.homeworkText ?? ""}`}
+                      label={`${row.name} 과제 수행`}
+                      kind="homework"
+                      grade={g.homeworkGrade}
+                      text={g.homeworkText}
+                      phrases={phrases}
+                      onChange={(homeworkGrade, homeworkText) =>
+                        setGrades({ homeworkGrade, homeworkText })
+                      }
+                      onDeletePhrase={(id) => deletePhrase.mutate(id)}
+                    />
+                  </td>
+                  <td className="w-44 px-2 py-2">
+                    <GradeCell
+                      key={`${g.attitudeGrade}:${g.attitudeText ?? ""}`}
+                      label={`${row.name} 수업 태도`}
+                      kind="attitude"
+                      grade={g.attitudeGrade}
+                      text={g.attitudeText}
+                      phrases={phrases}
+                      onChange={(attitudeGrade, attitudeText) =>
+                        setGrades({ attitudeGrade, attitudeText })
+                      }
+                      onDeletePhrase={(id) => deletePhrase.mutate(id)}
+                    />
+                  </td>
+                  <td className="w-56 px-2 py-2">
+                    <MemoCell
+                      key={row.note ?? ""}
+                      name={row.name}
+                      value={row.note}
+                      onSave={(note) => put({ note }, { note: row.note })}
+                    />
+                  </td>
+                  <td className="px-2 py-2">
+                    <Button
+                      variant="ghost"
+                      size="sm"
+                      icon={FileText}
+                      aria-label={`${row.name} 안내문`}
+                      onClick={() => onNotice(row)}
+                    />
+                  </td>
+                </tr>
+              );
+            })}
+          </tbody>
+        </table>
+      </div>
     </div>
   );
 }
@@ -365,7 +398,12 @@ export function AttendanceScreen() {
   const classes = useClasses();
   const list = classes.data ?? [];
   const known = list.find((c) => c.id === wanted);
-  const selected = known ?? list[0];
+  // 주소에 반이 없으면 오늘 시간표에 있는 반부터.
+  const todayDay = isoDayOf(toLocalDateKey(new Date()));
+  const selected =
+    known ??
+    list.find((c) => c.schedule.some((slot) => slot.day === todayDay)) ??
+    list[0];
   const classId = selected?.id ?? null;
   const sessions = useClassSessions(classId);
   const start = useStartSession();
@@ -447,16 +485,18 @@ export function AttendanceScreen() {
     }
     body = (
       <>
-        <Tabs
-          ariaLabel="반"
-          items={list.map((c) => ({
-            value: c.id,
-            label: c.name,
-            count: c.memberCount,
-          }))}
-          value={selected.id}
-          onChange={(id) => router.replace(path(id))}
-        />
+        <div className="max-w-full overflow-x-auto">
+          <Tabs
+            ariaLabel="반"
+            items={list.map((c) => ({
+              value: c.id,
+              label: c.name,
+              count: c.memberCount,
+            }))}
+            value={selected.id}
+            onChange={(id) => router.replace(path(id))}
+          />
+        </div>
         {session ? (
           <div className="flex flex-wrap items-center gap-3">
             <div className="w-40">

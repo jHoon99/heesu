@@ -18,7 +18,7 @@ export function StudentShell({ children }: { children: ReactNode }) {
   return (
     <div className="min-h-dvh bg-bg-page">
       <main className="mx-auto max-w-[480px] px-4 pt-5 pb-[calc(5.5rem+env(safe-area-inset-bottom))]">
-        <InstallBanner />
+        {pathname.replace(/\/+$/, "") === "/s" ? <InstallBanner /> : null}
         {children}
       </main>
       <StudentTabBar

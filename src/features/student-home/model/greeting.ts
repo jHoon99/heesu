@@ -17,9 +17,10 @@ export function callName(name: string): string {
   return vocative(givenName(name));
 }
 
+/** 홈 제목. 구호 없이 이름만 불러요. */
 export function greeting(name: string): string {
   const call = callName(name);
-  return call === "" ? "오늘도 한 문장씩!" : `${call}, 오늘도 한 문장씩!`;
+  return call === "" ? "나의 수업" : call;
 }
 
 export function formatTodayLabel(d: Date): string {

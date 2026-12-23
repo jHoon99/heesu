@@ -50,7 +50,7 @@ export function AdminSidebar({
               return (
                 <li
                   key={`group-${item.group}`}
-                  className="px-3 pt-4 pb-1 text-caption text-text-subtle max-sm:sr-only"
+                  className="px-3 pt-3 pb-1 text-caption text-text-subtle max-sm:sr-only"
                 >
                   {item.group}
                 </li>
@@ -64,7 +64,7 @@ export function AdminSidebar({
                   href={item.href}
                   aria-current={isActive ? "page" : undefined}
                   className={cn(
-                    "flex h-10 items-center gap-3 rounded-md px-3 text-label transition-colors duration-(--dur-instant)",
+                    "flex h-9 items-center gap-3 rounded-md px-3 text-label transition-colors duration-(--dur-instant)",
                     isActive
                       ? "bg-primary-soft text-text-brand"
                       : "text-text-muted hover:bg-bg-subtle",

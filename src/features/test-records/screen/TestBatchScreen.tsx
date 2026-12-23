@@ -7,6 +7,7 @@ import {
   Button,
   Card,
   Input,
+  Modal,
   Select,
   buttonVariants,
   useToast,
@@ -123,6 +124,7 @@ function BatchForm({
     );
   };
 
+  const [confirmDelete, setConfirmDelete] = useState(false);
   const removeAll = () =>
     remove.mutate(savedIds, {
       onSuccess: () => {
@@ -142,7 +144,7 @@ function BatchForm({
           submit();
         }}
       >
-        <div className="grid grid-cols-[1fr_160px_140px_1.5fr] items-start gap-3">
+        <div className="grid items-start gap-3 sm:grid-cols-[1fr_160px_140px_1.5fr]">
           <div className="flex flex-col gap-2">
             <span className="text-label text-text">반</span>
             <span className="flex h-10 items-center text-body text-text">
@@ -188,13 +190,13 @@ function BatchForm({
           <table className="w-full text-left text-table">
             <thead>
               <tr className="h-10 border-b border-border text-text-muted">
-                <th scope="col" className="w-40 pr-3 font-medium">
+                <th scope="col" className="w-28 pr-3 font-medium sm:w-40">
                   이름
                 </th>
-                <th scope="col" className="w-28 pr-3 font-medium">
+                <th scope="col" className="w-20 pr-3 font-medium sm:w-28">
                   점수
                 </th>
-                <th scope="col" className="font-medium">
+                <th scope="col" className="min-w-32 font-medium">
                   메모
                 </th>
               </tr>
@@ -263,13 +265,40 @@ function BatchForm({
               className="ml-auto"
               disabled={busy}
               aria-busy={remove.isPending}
-              onClick={removeAll}
+              onClick={() => setConfirmDelete(true)}
             >
               삭제
             </Button>
           ) : null}
         </div>
       </form>
+      <Modal
+        open={confirmDelete}
+        title="테스트 삭제"
+        onClose={() => setConfirmDelete(false)}
+        footer={
+          <>
+            <Button variant="ghost" onClick={() => setConfirmDelete(false)}>
+              취소
+            </Button>
+            <Button
+              variant="danger"
+              disabled={busy}
+              aria-busy={remove.isPending}
+              onClick={() => {
+                setConfirmDelete(false);
+                removeAll();
+              }}
+            >
+              삭제
+            </Button>
+          </>
+        }
+      >
+        <p className="text-body text-text">
+          {savedIds.length}명의 점수를 지워요. 되돌릴 수 없어요.
+        </p>
+      </Modal>
     </Card>
   );
 }
