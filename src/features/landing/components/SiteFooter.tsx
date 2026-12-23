@@ -48,7 +48,7 @@ export function SiteFooter({ content }: { content: SiteContent }) {
           >
             개인정보처리방침
           </a>
-          <span>© 2027 희수영어</span>
+          <span>© {new Date().getFullYear()} 희수영어</span>
         </div>
       </div>
     </footer>

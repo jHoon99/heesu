@@ -70,7 +70,9 @@ describe("LandingScreen", () => {
     expect(
       within(footer).getByRole("link", { name: "개인정보처리방침" }),
     ).toHaveAttribute("href", "/privacy");
-    expect(within(footer).getByText("© 2027 희수영어")).toBeInTheDocument();
+    expect(
+      within(footer).getByText(`© ${new Date().getFullYear()} 희수영어`),
+    ).toBeInTheDocument();
   });
 
   it("puts the #top target on the outermost wrapper, not main", () => {
