@@ -50,9 +50,7 @@ export function StudentListScreen() {
         </p>
       ) : students.length === 0 ? (
         <Card tone="raised">
-          <p className="text-body text-text-muted">
-            아직 학생이 없어요. 학생 추가를 눌러 첫 학생을 등록해 주세요.
-          </p>
+          <p className="text-body text-text-muted">학생 없음</p>
         </Card>
       ) : (
         <>
@@ -78,9 +76,7 @@ export function StudentListScreen() {
           </div>
           {shown.length === 0 ? (
             <Card tone="raised">
-              <p className="text-body text-text-muted">
-                조건에 맞는 학생이 없어요.
-              </p>
+              <p className="text-body text-text-muted">학생 없음</p>
             </Card>
           ) : (
             <StudentTable

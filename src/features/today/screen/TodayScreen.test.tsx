@@ -124,9 +124,7 @@ describe("TodayScreen", () => {
     expect(screen.getAllByRole("button", { name: "수업 시작" })).toHaveLength(
       1,
     );
-    expect(
-      screen.getByText("아직 수업을 시작하지 않았어요."),
-    ).toBeInTheDocument();
+    expect(screen.getByText("시작 전")).toBeInTheDocument();
   });
 
   it("starts today's session and opens attendance", async () => {
@@ -197,9 +195,7 @@ describe("TodayScreen", () => {
   it("explains when no class meets today", () => {
     classList = [mk("c", "목요반", [4])];
     render(<TodayScreen />);
-    expect(
-      screen.getByText(/오늘은 시간표에 있는 수업이 없어요/),
-    ).toBeInTheDocument();
+    expect(screen.getByText("오늘 수업 없음")).toBeInTheDocument();
     expect(screen.getByRole("link", { name: "출결·숙제로" })).toHaveAttribute(
       "href",
       "/admin/attendance",

@@ -67,7 +67,7 @@ describe("AdminConsultationsScreen", () => {
   it("shows the empty text", async () => {
     list.mockResolvedValue([]);
     setup();
-    expect(await screen.findByText(/아직 상담 신청이 없어요\./)).toBeVisible();
+    expect(await screen.findByText("신청 없음")).toBeVisible();
   });
 
   it("opens the edit modal for the row", async () => {

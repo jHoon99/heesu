@@ -47,8 +47,7 @@ export function StudentNewScreen() {
       create.reset();
       toast.show({
         tone: "success",
-        message:
-          "학생을 추가했어요. 아이디와 초기 비밀번호를 학생에게 알려 주세요.",
+        message: "추가했어요.",
       });
       router.push(`/admin/students/detail?id=${encodeURIComponent(id)}`);
     } catch (e) {

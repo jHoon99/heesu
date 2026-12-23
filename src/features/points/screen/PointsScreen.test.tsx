@@ -99,9 +99,7 @@ describe("PointsScreen", () => {
     expect(
       screen.getByRole("heading", { name: "김하늘 · 12점" }),
     ).toBeInTheDocument();
-    expect(
-      await screen.findByText("아직 포인트 내역이 없어요."),
-    ).toBeInTheDocument();
+    expect(await screen.findByText("내역 없음")).toBeInTheDocument();
   });
 
   it("submits a manual adjustment once and toasts", async () => {
@@ -114,9 +112,7 @@ describe("PointsScreen", () => {
       expect(add).toHaveBeenCalledTimes(1);
     });
     expect(add).toHaveBeenCalledWith("s1", { amount: -2, reason: "지각 정정" });
-    expect(
-      await screen.findByText("김하늘 학생에게 -2점을 반영했어요."),
-    ).toBeInTheDocument();
+    expect(await screen.findByText("반영했어요.")).toBeInTheDocument();
     expect(screen.getByLabelText("사유")).toHaveValue("");
   });
 
@@ -152,6 +148,6 @@ describe("PointsScreen", () => {
     await user.type(screen.getByLabelText("사유"), "발표{Enter}{Enter}");
     expect(add).toHaveBeenCalledTimes(1);
     release();
-    await screen.findByText("김하늘 학생에게 +3점을 반영했어요.");
+    await screen.findByText("반영했어요.");
   });
 });

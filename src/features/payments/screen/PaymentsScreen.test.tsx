@@ -119,21 +119,13 @@ describe("PaymentsScreen", () => {
   it("shows the empty text", async () => {
     students.mockResolvedValue([]);
     setup();
-    expect(
-      await screen.findByText(
-        "학생이 없어요. 학생 화면에서 먼저 추가해 주세요.",
-      ),
-    ).toBeVisible();
+    expect(await screen.findByText("학생 없음")).toBeVisible();
   });
 
   it("shows the empty text when only left students without payments remain", async () => {
     students.mockResolvedValue([{ id: "b", name: "다라", status: "left" }]);
     setup();
-    expect(
-      await screen.findByText(
-        "학생이 없어요. 학생 화면에서 먼저 추가해 주세요.",
-      ),
-    ).toBeVisible();
+    expect(await screen.findByText("학생 없음")).toBeVisible();
     expect(screen.queryByRole("table")).toBeNull();
   });
 });

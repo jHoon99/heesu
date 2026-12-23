@@ -173,7 +173,7 @@ function ViewsCard({ video }: { video: AdminVideo }) {
   } else if (roster.data === undefined) {
     body = <Loading />;
   } else if (roster.data.length === 0) {
-    body = <p className="text-body text-text-muted">이 반에 학생이 없어요.</p>;
+    body = <p className="text-body text-text-muted">학생 없음</p>;
   } else {
     const rows = buildViewRows(roster.data, video.views, video.durationSeconds);
     body = (

@@ -3,16 +3,10 @@
 import { useRef, useState } from "react";
 import { Button, Input, useToast } from "@/design-system";
 import { saveErrorMessage } from "@/core/supabase/saveNotApplied";
-import { formatAmount, manualPointSchema } from "../model/points";
+import { manualPointSchema } from "../model/points";
 import { useAddManualPoints } from "../state/usePoints";
 
-export function ManualPointForm({
-  studentId,
-  studentName,
-}: {
-  studentId: string;
-  studentName: string;
-}) {
+export function ManualPointForm({ studentId }: { studentId: string }) {
   const toast = useToast();
   const add = useAddManualPoints();
   const [amount, setAmount] = useState("");
@@ -43,7 +37,7 @@ export function ManualPointForm({
       await add.mutateAsync({ studentId, input: parsed.data });
       toast.show({
         tone: "success",
-        message: `${studentName} 학생에게 ${formatAmount(parsed.data.amount)}점을 반영했어요.`,
+        message: "반영했어요.",
       });
       setAmount("");
       setReason("");

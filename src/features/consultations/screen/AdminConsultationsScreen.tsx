@@ -30,10 +30,7 @@ export function AdminConsultationsScreen() {
   } else if (rows.length === 0) {
     body = (
       <Card tone="raised">
-        <p className="text-body text-text-muted">
-          아직 상담 신청이 없어요. 랜딩의 상담 신청 폼으로 들어온 신청이 여기에
-          보여요.
-        </p>
+        <p className="text-body text-text-muted">신청 없음</p>
       </Card>
     );
   } else {

@@ -29,9 +29,7 @@ export function MyQuestionCard({ question }: { question: Question }) {
             </div>
           ))
         ) : (
-          <p className="text-body-sm text-text-muted">
-            아직 답변을 기다리고 있어요.
-          </p>
+          <p className="text-body-sm text-text-muted">답변 대기</p>
         )}
       </div>
     </Card>

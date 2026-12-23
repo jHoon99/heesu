@@ -58,8 +58,6 @@ describe("PointHistoryList", () => {
   it("shows the empty text", async () => {
     history.mockResolvedValue([]);
     setup();
-    expect(
-      await screen.findByText("아직 포인트 내역이 없어요."),
-    ).toBeInTheDocument();
+    expect(await screen.findByText("내역 없음")).toBeInTheDocument();
   });
 });

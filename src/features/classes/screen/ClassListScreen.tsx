@@ -41,9 +41,7 @@ export function ClassListScreen() {
         </p>
       ) : classes.length === 0 ? (
         <Card tone="raised">
-          <p className="text-body text-text-muted">
-            아직 반이 없어요. 반 추가를 눌러 첫 반을 만들어 주세요.
-          </p>
+          <p className="text-body text-text-muted">반 없음</p>
         </Card>
       ) : (
         <div className="overflow-x-auto rounded-lg border border-border bg-bg-surface-raised">

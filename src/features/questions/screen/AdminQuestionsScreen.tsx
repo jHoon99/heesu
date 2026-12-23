@@ -32,11 +32,7 @@ export function AdminQuestionsScreen() {
   } else if (shown.length === 0) {
     body = (
       <Card tone="raised">
-        <p className="text-body text-text-muted">
-          {tab === "open"
-            ? "새 질문이 없어요. 학생이 질문하면 여기에 바로 떠요."
-            : "아직 질문이 없어요."}
-        </p>
+        <p className="text-body text-text-muted">질문 없음</p>
       </Card>
     );
   } else {

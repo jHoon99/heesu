@@ -116,11 +116,7 @@ describe("AdminVideoListScreen", () => {
       ok([]) as unknown as ReturnType<typeof useAdminVideos>,
     );
     render(<AdminVideoListScreen />);
-    expect(
-      screen.getByText(
-        "이 반에 올린 영상이 없어요. '영상 올리기'로 첫 영상을 올려 주세요.",
-      ),
-    ).toBeInTheDocument();
+    expect(screen.getByText("영상 없음")).toBeInTheDocument();
   });
 
   it("asks to create a class first when there are none", () => {

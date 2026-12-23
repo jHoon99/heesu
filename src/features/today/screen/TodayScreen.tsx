@@ -95,10 +95,7 @@ export function TodayScreen() {
   } else if (rows.length === 0) {
     body = (
       <Card tone="raised">
-        <p className="text-body text-text">
-          오늘은 시간표에 있는 수업이 없어요. 다른 날 수업은 출결·숙제에서
-          추가할 수 있어요.
-        </p>
+        <p className="text-body text-text">오늘 수업 없음</p>
         <Link
           href="/admin/attendance"
           className={`${buttonVariants({ variant: "secondary", size: "md" })} mt-4`}
@@ -159,7 +156,7 @@ export function TodayScreen() {
             <p className="text-body text-text-muted">
               {progress.isError
                 ? "진행 상황을 불러오지 못했어요. 새로고침해 주세요."
-                : "아직 수업을 시작하지 않았어요."}
+                : "시작 전"}
             </p>
           )}
         </Card>

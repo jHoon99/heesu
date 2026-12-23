@@ -32,9 +32,7 @@ export function PointHistoryList({ studentId }: { studentId: string }) {
     );
   }
   if (history.data.length === 0) {
-    return (
-      <p className="text-body text-text-muted">아직 포인트 내역이 없어요.</p>
-    );
+    return <p className="text-body text-text-muted">내역 없음</p>;
   }
   const rows = sortHistory(history.data);
   return (

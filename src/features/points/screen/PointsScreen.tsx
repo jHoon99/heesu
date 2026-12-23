@@ -59,7 +59,6 @@ export function PointsScreen() {
             <ManualPointForm
               key={selected.studentId}
               studentId={selected.studentId}
-              studentName={selected.name}
             />
             <PointHistoryList studentId={selected.studentId} />
           </Card>

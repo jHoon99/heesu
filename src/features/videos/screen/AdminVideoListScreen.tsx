@@ -84,10 +84,7 @@ export function AdminVideoListScreen() {
   } else if (rows.length === 0) {
     body = (
       <Card tone="raised">
-        <Message>
-          이 반에 올린 영상이 없어요. &apos;영상 올리기&apos;로 첫 영상을 올려
-          주세요.
-        </Message>
+        <Message>영상 없음</Message>
       </Card>
     );
   } else {

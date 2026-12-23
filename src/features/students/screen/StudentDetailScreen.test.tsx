@@ -479,11 +479,7 @@ describe("StudentDetailScreen", () => {
     await user.click(within(dialog).getByRole("button", { name: "초기화" }));
     await waitFor(() => expect(reset).toHaveBeenCalledTimes(1));
     expect(reset).toHaveBeenCalledWith(UUID, "short123");
-    expect(
-      await screen.findByText(
-        "비밀번호를 초기화했어요. 새 비밀번호를 학생에게 알려 주세요.",
-      ),
-    ).toBeInTheDocument();
+    expect(await screen.findByText("초기화했어요.")).toBeInTheDocument();
     await waitFor(() => expectNoPasswordCached("short123"));
   });
 

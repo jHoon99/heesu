@@ -210,11 +210,7 @@ export function StudentCounselTab({ studentId }: { studentId: string }) {
       </p>
     );
   } else if (query.data.length === 0) {
-    list = (
-      <p className="text-body-sm text-text-muted">
-        아직 상담 기록이 없어요. 아래에서 기록을 추가해 주세요.
-      </p>
-    );
+    list = <p className="text-body-sm text-text-muted">기록 없음</p>;
   } else {
     list = (
       <ul className="flex flex-col">
@@ -226,11 +222,7 @@ export function StudentCounselTab({ studentId }: { studentId: string }) {
   }
 
   return (
-    <Card
-      tone="raised"
-      title="상담 기록"
-      subtitle="학생·학부모와 나눈 상담을 남겨요. 원장만 볼 수 있어요."
-    >
+    <Card tone="raised" title="상담 기록">
       <div className="flex flex-col gap-6">
         {list}
         <AddForm studentId={studentId} />

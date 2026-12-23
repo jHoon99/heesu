@@ -55,11 +55,7 @@ beforeEach(() => {
 describe("GuardianLinkCard", () => {
   it("issues a link when none exists and shows it", async () => {
     const user = setup();
-    expect(
-      await screen.findByText(
-        "아직 만든 링크가 없어요. 링크를 만들어 학부모님께 카톡으로 보내 주세요.",
-      ),
-    ).toBeInTheDocument();
+    expect(await screen.findByText("링크 없음")).toBeInTheDocument();
     await user.click(screen.getByRole("button", { name: "링크 만들기" }));
     const input = await screen.findByLabelText("학부모 링크");
     expect(input).toHaveValue(`${window.location.origin}/g#t=${TOKEN}`);
@@ -93,9 +89,7 @@ describe("GuardianLinkCard", () => {
     expect(writeText).toHaveBeenCalledWith(
       `${window.location.origin}/g#t=${TOKEN}`,
     );
-    expect(
-      await screen.findByText("링크를 복사했어요. 카톡으로 보내 주세요."),
-    ).toBeInTheDocument();
+    expect(await screen.findByText("복사했어요.")).toBeInTheDocument();
   });
 
   it("toasts a fix when copying fails and keeps the link", async () => {

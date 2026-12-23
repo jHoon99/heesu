@@ -37,7 +37,7 @@ export function PasswordResetCard({
       reset.reset();
       toast.show({
         tone: "success",
-        message: "비밀번호를 초기화했어요. 새 비밀번호를 학생에게 알려 주세요.",
+        message: "초기화했어요.",
       });
       close();
     } catch (e) {

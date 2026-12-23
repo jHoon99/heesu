@@ -63,7 +63,7 @@ describe("StudentQuestionsScreen", () => {
     render(<StudentQuestionsScreen />);
     expect(screen.getByText(/원장님 답변/)).toBeVisible();
     expect(screen.getByText("이렇게 해요")).toBeVisible();
-    expect(screen.getByText("아직 답변을 기다리고 있어요.")).toBeVisible();
+    expect(screen.getByText("답변 대기")).toBeVisible();
   });
   it("subscribes to the student channel", () => {
     render(<StudentQuestionsScreen />);

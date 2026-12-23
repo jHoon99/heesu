@@ -60,11 +60,7 @@ export function AdminMaterialsScreen() {
         </p>
       );
     } else if (materials.data.length === 0) {
-      items = (
-        <p className="text-body-sm text-text-muted">
-          이 반에 올린 자료가 없어요. 위에서 첫 자료를 올려 주세요.
-        </p>
-      );
+      items = <p className="text-body-sm text-text-muted">자료 없음</p>;
     } else {
       items = (
         <ul className="flex flex-col">

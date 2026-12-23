@@ -77,7 +77,7 @@ describe("StudentListScreen", () => {
       screen.getByPlaceholderText("이름이나 아이디로 찾기"),
       "zzz",
     );
-    expect(screen.getByText("조건에 맞는 학생이 없어요.")).toBeInTheDocument();
+    expect(screen.getByText("학생 없음")).toBeInTheDocument();
   });
 
   it("shows points after the status column, 0점 for students without rows", async () => {
@@ -128,10 +128,6 @@ describe("StudentListScreen", () => {
   it("shows the empty state", async () => {
     list.mockResolvedValue([]);
     setup();
-    expect(
-      await screen.findByText(
-        "아직 학생이 없어요. 학생 추가를 눌러 첫 학생을 등록해 주세요.",
-      ),
-    ).toBeInTheDocument();
+    expect(await screen.findByText("학생 없음")).toBeInTheDocument();
   });
 });

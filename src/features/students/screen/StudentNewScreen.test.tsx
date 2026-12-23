@@ -85,11 +85,7 @@ describe("StudentNewScreen", () => {
       expect(push).toHaveBeenCalledWith("/admin/students/detail?id=s1"),
     );
     await waitFor(() => expectNoPasswordCached());
-    expect(
-      await screen.findByText(
-        "학생을 추가했어요. 아이디와 초기 비밀번호를 학생에게 알려 주세요.",
-      ),
-    ).toBeInTheDocument();
+    expect(await screen.findByText("추가했어요.")).toBeInTheDocument();
   });
 
   it("defaults the join date to the Seoul calendar day, not the browser day", () => {

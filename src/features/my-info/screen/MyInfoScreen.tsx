@@ -42,9 +42,7 @@ export function MyInfoScreen() {
                 {profile.grade} · 아이디 {profile.loginId}
               </p>
               {profile.classes.length === 0 ? (
-                <p className="text-body text-text-muted">
-                  아직 배정된 반이 없어요.
-                </p>
+                <p className="text-body text-text-muted">배정된 반 없음</p>
               ) : (
                 <ul className="flex flex-col gap-1 text-body text-text">
                   {profile.classes.map((c) => (

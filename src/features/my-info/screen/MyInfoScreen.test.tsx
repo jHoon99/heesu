@@ -57,7 +57,7 @@ describe("MyInfoScreen", () => {
   it("says so when there is no class", () => {
     profile([]);
     render(<MyInfoScreen />);
-    expect(screen.getByText("아직 배정된 반이 없어요.")).toBeInTheDocument();
+    expect(screen.getByText("배정된 반 없음")).toBeInTheDocument();
   });
 
   it("renders the points history for the student inside the points card", () => {

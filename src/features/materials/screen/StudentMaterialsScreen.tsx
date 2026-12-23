@@ -33,9 +33,7 @@ export function StudentMaterialsScreen() {
   } else if (query.data.length === 0) {
     body = (
       <Card>
-        <p className="text-body text-text-muted">
-          아직 올라온 자료가 없어요. 원장님이 올리면 여기에 보여요.
-        </p>
+        <p className="text-body text-text-muted">자료 없음</p>
       </Card>
     );
   } else {

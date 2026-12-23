@@ -69,7 +69,7 @@ function ActiveLinkCard({ studentId }: { studentId: string }) {
       await navigator.clipboard.writeText(url);
       toast.show({
         tone: "success",
-        message: "링크를 복사했어요. 카톡으로 보내 주세요.",
+        message: "복사했어요.",
       });
     } catch {
       toast.show({
@@ -89,7 +89,7 @@ function ActiveLinkCard({ studentId }: { studentId: string }) {
   } else if (loaded) {
     line = active
       ? `${seoulDate(active.createdAt)} 만듦 · ${seoulDate(active.expiresAt)}까지 열려요.`
-      : "아직 만든 링크가 없어요. 링크를 만들어 학부모님께 카톡으로 보내 주세요.";
+      : "링크 없음";
   }
 
   return (

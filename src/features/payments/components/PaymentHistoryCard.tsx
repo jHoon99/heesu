@@ -27,9 +27,7 @@ export function PaymentHistoryCard({ studentId }: { studentId: string }) {
       </p>
     );
   } else if (rows.length === 0) {
-    body = (
-      <p className="text-body-sm text-text-muted">아직 수납 기록이 없어요.</p>
-    );
+    body = <p className="text-body-sm text-text-muted">기록 없음</p>;
   } else {
     body = (
       <div className="overflow-x-auto">

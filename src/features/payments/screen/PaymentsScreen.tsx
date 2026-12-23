@@ -57,9 +57,7 @@ export function PaymentsScreen() {
   } else if (rows.length === 0) {
     body = (
       <Card tone="raised">
-        <p className="text-body text-text-muted">
-          학생이 없어요. 학생 화면에서 먼저 추가해 주세요.
-        </p>
+        <p className="text-body text-text-muted">학생 없음</p>
       </Card>
     );
   } else {
@@ -121,9 +119,6 @@ export function PaymentsScreen() {
   return (
     <div className="flex min-w-0 flex-col gap-4">
       <h1 className="font-serif text-h2 text-text">수납</h1>
-      <p className="text-body-sm text-text-muted">
-        금액과 납부일을 직접 적는 기록이에요. 실제 수납와 연결되지 않아요.
-      </p>
       <div className="flex items-center gap-3">
         <Button
           variant="secondary"

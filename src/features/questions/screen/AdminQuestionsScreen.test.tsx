@@ -109,8 +109,6 @@ describe("AdminQuestionsScreen", () => {
   it("explains when there are no unanswered questions", () => {
     h.list.data = [];
     render(<AdminQuestionsScreen />);
-    expect(
-      screen.getByText("새 질문이 없어요. 학생이 질문하면 여기에 바로 떠요."),
-    ).toBeInTheDocument();
+    expect(screen.getByText("질문 없음")).toBeInTheDocument();
   });
 });
