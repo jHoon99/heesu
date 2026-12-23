@@ -13,7 +13,7 @@ import {
 import { useStudentLessons } from "../state/useSessions";
 import { NoteInput } from "./NoteInput";
 
-/** 학생 허브 "수업 일지" 탭: 고른 달의 수업마다 수업 내용·숙제와 이 학생 메모. */
+/** 학생 허브 "수업일지" 탭: 고른 달의 수업마다 수업 내용·숙제와 이 학생 메모. */
 export function StudentLessonsTab({ studentId }: { studentId: string }) {
   const [month, setMonth] = useState(() =>
     toLocalDateKey(new Date()).slice(0, 7),
@@ -93,7 +93,7 @@ export function StudentLessonsTab({ studentId }: { studentId: string }) {
   return (
     <Card
       tone="raised"
-      title="수업 일지"
+      title="수업일지"
       actions={<MonthNav value={month} onChange={setMonth} />}
     >
       {body}

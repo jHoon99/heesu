@@ -2,7 +2,7 @@
 export const HUB_TABS = [
   { value: "info", label: "기본 정보" },
   { value: "attendance", label: "출결" },
-  { value: "lessons", label: "수업 일지" },
+  { value: "lessons", label: "수업일지" },
   { value: "tests", label: "테스트" },
   { value: "counsel", label: "상담" },
   { value: "payments", label: "수납" },

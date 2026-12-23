@@ -24,7 +24,7 @@ vi.mock("next/navigation", () => ({
 }));
 vi.mock("@/features/sessions", async (orig) => ({
   ...(await orig<typeof import("@/features/sessions")>()),
-  StudentLessonsTab: () => <h2>수업 일지 탭</h2>,
+  StudentLessonsTab: () => <h2>수업일지 탭</h2>,
 }));
 vi.mock("@/features/test-records", () => ({
   StudentTestsTab: () => <h2>테스트 탭</h2>,
@@ -153,7 +153,7 @@ describe("StudentDetailScreen", () => {
     expect(screen.getAllByRole("tab").map((t) => t.textContent)).toEqual([
       "기본 정보",
       "출결",
-      "수업 일지",
+      "수업일지",
       "테스트",
       "상담",
       "수납",
@@ -208,7 +208,7 @@ describe("StudentDetailScreen", () => {
 
   it.each([
     ["payments", "수납 기록"],
-    ["lessons", "수업 일지 탭"],
+    ["lessons", "수업일지 탭"],
     ["tests", "테스트 탭"],
     ["counsel", "상담 탭"],
     ["attendance", "출결·숙제"],
