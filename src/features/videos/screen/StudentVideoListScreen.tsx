@@ -1,7 +1,8 @@
 "use client";
 
 import Link from "next/link";
-import { Button, Card, VideoCard } from "@/design-system";
+import { useRouter, useSearchParams } from "next/navigation";
+import { Button, Card, Tabs, VideoCard } from "@/design-system";
 import { classifyError } from "@/core/supabase/error";
 import { useMyStudent } from "@/features/auth";
 import { formatDuration } from "../model/videos";
@@ -31,74 +32,64 @@ function VideoList({ items, now }: { items: MyVideo[]; now: Date }) {
   );
 }
 
-function Section({
-  title,
-  empty,
-  items,
-  now,
-}: {
-  title: string;
-  empty: string;
-  items: MyVideo[];
-  now: Date;
-}) {
-  return (
-    <section className="flex min-w-0 flex-col gap-3" aria-label={title}>
-      <h2 className="text-h3 text-text">{title}</h2>
-      {items.length === 0 ? (
-        <Card>
-          <p className="text-body text-text-muted">{empty}</p>
-        </Card>
-      ) : (
-        <VideoList items={items} now={now} />
-      )}
-    </section>
-  );
-}
+const TABS = [
+  { value: "class", label: "본수업" },
+  { value: "school", label: "내신" },
+] as const;
+type VideoTab = (typeof TABS)[number]["value"];
 
 export function StudentVideoListScreen() {
+  const router = useRouter();
+  const tab: VideoTab =
+    useSearchParams().get("tab") === "school" ? "school" : "class";
   const student = useMyStudent();
   const studentId = student.data?.id ?? null;
   const videos = useMyVideos(studentId);
-  const items = videos.data;
+  const items = videos.data?.filter((v) =>
+    tab === "school" ? v.school !== null : v.school === null,
+  );
   const now = new Date();
 
   return (
     <div className="flex min-w-0 flex-col gap-4">
       <h1 className="text-h1 text-text">강의실</h1>
-      {videos.isError && items === undefined ? (
-        <Card>
-          <div className="flex flex-col gap-3">
-            <p role="alert" className="text-body text-danger-700">
-              {classifyError(videos.error).message}
-            </p>
-            <Button
-              variant="secondary"
-              block
-              onClick={() => void videos.refetch()}
-            >
-              다시 시도
-            </Button>
-          </div>
-        </Card>
-      ) : items === undefined ? (
-        <p className="text-body text-text-muted">불러오는 중이에요.</p>
-      ) : (
-        <>
-          <Section
-            title="내신 강의실"
-            empty="아직 내 학교 내신 영상이 없어요. 올라오면 여기에 모여요."
-            items={items.filter((v) => v.school !== null)}
-            now={now}
-          />
-          <Section
-            title="수업 영상"
-            empty="아직 올라온 수업 영상이 없어요. 원장님이 올리면 여기에 보여요."
-            items={items.filter((v) => v.school === null)}
-            now={now}
-          />
-        </>
-      )}
+      <Tabs
+        variant="segment"
+        ariaLabel="강의 종류"
+        items={TABS.map((t) => ({ value: t.value, label: t.label }))}
+        value={tab}
+        onChange={(next) =>
+          router.replace(`/s/videos?tab=${encodeURIComponent(next)}`, {
+            scroll: false,
+          })
+        }
+      />
+      <div role="tabpanel" className="flex min-w-0 flex-col gap-3">
+        {videos.isError && items === undefined ? (
+          <Card>
+            <div className="flex flex-col gap-3">
+              <p role="alert" className="text-body text-danger-700">
+                {classifyError(videos.error).message}
+              </p>
+              <Button
+                variant="secondary"
+                block
+                onClick={() => void videos.refetch()}
+              >
+                다시 시도
+              </Button>
+            </div>
+          </Card>
+        ) : items === undefined ? (
+          <p className="text-body text-text-muted">불러오는 중이에요.</p>
+        ) : items.length === 0 ? (
+          <Card>
+            <p className="text-body text-text-muted">영상 없음</p>
+          </Card>
+        ) : (
+          <VideoList items={items} now={now} />
+        )}
+      </div>
     </div>
   );
 }

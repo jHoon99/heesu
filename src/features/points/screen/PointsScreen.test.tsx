@@ -12,9 +12,6 @@ import type { PointTotal } from "../model/points";
 import { PointsScreen } from "./PointsScreen";
 
 vi.mock("../data/points");
-vi.mock("@/features/site-content", () => ({
-  PointsGoalSettings: () => <h2>보상 목표</h2>,
-}));
 
 const totals = vi.mocked(listPointTotals);
 const history = vi.mocked(listPointHistory);
@@ -25,7 +22,8 @@ const t = (
   name: string,
   total: number,
   status: PointTotal["status"] = "active",
-): PointTotal => ({ studentId, name, grade: "중1", status, total });
+  grade = "중1",
+): PointTotal => ({ studentId, name, grade, status, total });
 
 function setup() {
   const client = new QueryClient({
@@ -51,6 +49,8 @@ beforeEach(() => {
     t("s3", "박구름", 5),
     t("s4", "최노을", 1),
     t("s5", "퇴원생", 99, "left"),
+    t("h1", "한고등", 3, "active", "고2"),
+    t("h2", "정고등", 7, "active", "고1"),
   ]);
   history.mockResolvedValue([]);
   add.mockResolvedValue();
@@ -61,11 +61,26 @@ async function pick(user: ReturnType<typeof userEvent.setup>) {
 }
 
 describe("PointsScreen", () => {
-  it("keeps the reward goal card on the points screen", async () => {
+  it("splits the ranking into 중등 and 고등 tables, each ranked on its own, with no goal setting", async () => {
     setup();
+    const tables = await screen.findAllByRole("table");
+    expect(tables).toHaveLength(2);
     expect(
-      await screen.findByRole("heading", { name: "보상 목표" }),
-    ).toBeInTheDocument();
+      screen.getAllByRole("heading", { level: 2 }).map((h) => h.textContent),
+    ).toEqual(["중등", "고등"]);
+    const names = (table: HTMLElement) =>
+      within(table)
+        .getAllByRole("row")
+        .slice(1)
+        .map((r) => r.textContent);
+    expect(names(tables[0]!)).toEqual([
+      "1등이바다중120점",
+      "2등김하늘중112점",
+      "3등박구름중15점",
+      "4등최노을중11점",
+    ]);
+    expect(names(tables[1]!)).toEqual(["1등정고등고17점", "2등한고등고23점"]);
+    expect(screen.queryByText(/목표/)).toBeNull();
   });
 
   it("badges ranks 1 to 3 and leaves 4th as plain text", async () => {
@@ -75,15 +90,11 @@ describe("PointsScreen", () => {
     expect(fourth.querySelector("span.rounded-full")).toBeNull();
     const first = screen.getByRole("row", { name: /이바다/ });
     expect(within(first).getByText("1등").className).toContain("rounded-full");
-    expect(screen.getByText("2등")).toBeInTheDocument();
     expect(screen.queryByText("퇴원생")).toBeNull();
   });
 
   it("shows the selected student's title", async () => {
     const user = setup();
-    expect(
-      await screen.findByText("왼쪽 순위표에서 학생을 골라 주세요."),
-    ).toBeInTheDocument();
     await pick(user);
     expect(
       screen.getByRole("heading", { name: "김하늘 · 12점" }),

@@ -16,6 +16,7 @@ describe("ADMIN_MENU", () => {
       "영상",
       "자료실",
       "질문",
+      "테스트",
       "포인트",
       "상담",
       "수납",
@@ -39,6 +40,7 @@ describe("activeMenuFor", () => {
     ["/admin/classes/edit", "classes"],
     ["/admin/site", "site"],
     ["/admin/materials", "materials"],
+    ["/admin/tests/edit", "tests"],
   ])("%s -> %s", (path, expected) => {
     expect(activeMenuFor(path)).toBe(expected);
   });

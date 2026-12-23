@@ -33,6 +33,20 @@ export function rankStudents(
   });
 }
 
+export type RankedStudent = PointTotal & { rank: number };
+
+/** 학년(중1~중3 / 고1~고3)으로 나눠 각각 순위를 매겨요. */
+export function rankByLevel(totals: PointTotal[]): {
+  middle: RankedStudent[];
+  high: RankedStudent[];
+} {
+  const isHigh = (t: PointTotal) => t.grade.startsWith("고");
+  return {
+    middle: rankStudents(totals.filter((t) => !isHigh(t))),
+    high: rankStudents(totals.filter(isHigh)),
+  };
+}
+
 const AMOUNT_MESSAGE =
   "포인트는 -100부터 100 사이의 0이 아닌 정수로 입력해 주세요.";
 const REASON_MESSAGE = "사유를 1~100자로 입력해 주세요.";

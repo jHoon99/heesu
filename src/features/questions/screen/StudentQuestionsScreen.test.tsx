@@ -1,6 +1,5 @@
 import { render, screen } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import type { MyVideo } from "@/features/videos";
 import type { Question } from "../model/questions";
 
 const h = vi.hoisted(() => ({
@@ -12,14 +11,8 @@ const h = vi.hoisted(() => ({
   },
   realtime: vi.fn(),
 }));
-vi.mock("next/navigation", () => ({
-  useSearchParams: () => new URLSearchParams("?video=v1"),
-}));
 vi.mock("@/features/auth", () => ({
   useMyStudent: () => ({ data: { id: "s1", name: "하늘" } }),
-}));
-vi.mock("@/features/videos", () => ({
-  useMyVideos: () => ({ data: [{ id: "v1", title: "1단원" } as MyVideo] }),
 }));
 vi.mock("@/design-system", async (orig) => ({
   ...(await orig<typeof import("@/design-system")>()),
@@ -27,7 +20,6 @@ vi.mock("@/design-system", async (orig) => ({
 }));
 vi.mock("../state/useQuestions", () => ({
   useMyQuestions: () => h.list,
-  useRecentSessions: () => ({ data: [] }),
   useAskQuestion: () => ({ submit: vi.fn(), isPending: false }),
 }));
 vi.mock("../state/useQuestionsRealtime", () => ({
@@ -62,11 +54,10 @@ beforeEach(() => {
 });
 
 describe("StudentQuestionsScreen", () => {
-  it("preselects the video from the url", () => {
+  it("has one text box and no target select", () => {
     render(<StudentQuestionsScreen />);
-    expect(screen.getByLabelText("무엇에 대한 질문인가요?")).toHaveValue(
-      "video:v1",
-    );
+    expect(screen.getByLabelText("질문 내용").tagName).toBe("TEXTAREA");
+    expect(screen.queryByRole("combobox")).toBeNull();
   });
   it("shows answers and the waiting note", () => {
     render(<StudentQuestionsScreen />);
@@ -84,11 +75,7 @@ describe("StudentQuestionsScreen", () => {
   it("shows the empty copy", () => {
     h.list.data = [];
     render(<StudentQuestionsScreen />);
-    expect(
-      screen.getByText(
-        "아직 한 질문이 없어요. 궁금한 게 생기면 위에서 물어봐요.",
-      ),
-    ).toBeVisible();
+    expect(screen.getByText("질문 없음")).toBeVisible();
   });
   it("keeps the list when a background refetch failed", () => {
     h.list.isError = true;

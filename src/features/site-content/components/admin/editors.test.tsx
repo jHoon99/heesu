@@ -8,8 +8,6 @@ import { ImageReadError, uploadSiteImage } from "../../data/siteImages";
 import { AboutEditor } from "./AboutEditor";
 import { ContactEditor } from "./ContactEditor";
 import { NoticeEditor } from "./NoticeEditor";
-import { DEFAULT_POINTS_GOAL } from "../../model/siteContent";
-import { PointsGoalEditor } from "./PointsGoalEditor";
 
 vi.mock("../../data/saveSiteContent");
 vi.mock("../../data/siteImages", async (orig) => ({
@@ -36,24 +34,15 @@ beforeEach(() => {
 });
 
 describe("saving", () => {
-  it("shows the default goal as the placeholder", () => {
-    wrap(<PointsGoalEditor initial="" />);
-    expect(screen.getByLabelText("목표 포인트")).toHaveAttribute(
-      "placeholder",
-      String(DEFAULT_POINTS_GOAL),
-    );
-  });
-
   it("saves once while pending and toasts on success", async () => {
     let resolve!: () => void;
     save.mockImplementation(() => new Promise<void>((r) => (resolve = r)));
     const user = userEvent.setup();
-    wrap(<PointsGoalEditor initial="30" />);
-    const button = screen.getByRole("button", { name: "목표 저장" });
+    wrap(<ContactEditor initial={{ phone: "063-000-0000", address: "" }} />);
+    const button = screen.getByRole("button", { name: "연락처 저장" });
     await user.click(button);
     await user.click(button);
     expect(save).toHaveBeenCalledTimes(1);
-    expect(save).toHaveBeenCalledWith("points_goal", 30);
     await waitFor(() => expect(button).toBeDisabled());
     resolve();
     expect(

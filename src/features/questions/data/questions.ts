@@ -110,26 +110,6 @@ export async function listMyQuestions(): Promise<Question[]> {
   }));
 }
 
-/** RLS상 내 반 수업만 보여요. */
-export async function listRecentSessions(
-  today: string,
-): Promise<{ id: string; date: string; className: string }[]> {
-  const { data, error } = await supabase
-    .from("sessions")
-    .select("id, date, classes(name)")
-    .lte("date", today)
-    .order("date", { ascending: false })
-    .limit(10);
-  if (error) throw error;
-  return (
-    data as unknown as {
-      id: string;
-      date: string;
-      classes: { name: string } | null;
-    }[]
-  ).map((r) => ({ id: r.id, date: r.date, className: r.classes?.name ?? "" }));
-}
-
 /** student_id는 보내지 않아요. DB 트리거가 로그인한 학생으로 채워요. */
 export async function askQuestion(input: {
   body: string;

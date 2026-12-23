@@ -129,7 +129,7 @@ export function VideoPlayerScreen() {
         </p>
       </div>
       <Link
-        href={`/s/questions?video=${video.id}`}
+        href="/s/questions"
         className={buttonVariants({
           variant: "secondary",
           size: "lg",

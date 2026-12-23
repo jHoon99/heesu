@@ -1,32 +1,18 @@
 "use client";
 
 import { useState } from "react";
-import { Button, Card, Input, Select, useToast } from "@/design-system";
+import { Button, Card, Input, useToast } from "@/design-system";
 import { saveErrorMessage } from "@/core/supabase/saveNotApplied";
-import { useMyVideos } from "@/features/videos";
-import {
-  buildLinkOptions,
-  initialLinkValue,
-  parseLinkValue,
-} from "../model/linkOptions";
 import { bodySchema, QUESTION_BODY_MAX } from "../model/questions";
-import { useAskQuestion, useRecentSessions } from "../state/useQuestions";
+import { useAskQuestion } from "../state/useQuestions";
 
-export function QuestionForm({
-  studentId,
-  initialLink,
-}: {
-  studentId: string;
-  initialLink: { video: string | null; session: string | null };
-}) {
+export const QUESTION_GUIDE =
+  "선생님께 하고 싶은 말이 있으면 자유롭게 적어 주세요.";
+
+/** 큰 입력칸 하나. 영상·수업 연결은 보내지 않아요(video_id·session_id = null). */
+export function QuestionForm({ studentId }: { studentId: string }) {
   const toast = useToast();
   const ask = useAskQuestion(studentId);
-  const videos = useMyVideos(studentId);
-  const sessions = useRecentSessions(studentId);
-  const options = buildLinkOptions(videos.data ?? [], sessions.data ?? []);
-  // 고르기 전에는 주소로 받은 연결을 쓰고, 목록이 늦게 와도 따라가요.
-  const [chosen, setChosen] = useState<string | null>(null);
-  const link = chosen ?? initialLinkValue(initialLink, options);
   const [text, setText] = useState("");
   const [error, setError] = useState<string | null>(null);
 
@@ -42,15 +28,13 @@ export function QuestionForm({
     try {
       const sent = await ask.submit({
         body: parsed.data,
-        ...parseLinkValue(link),
+        videoId: null,
+        sessionId: null,
       });
       if (!sent) return;
       // 보내는 동안 더 쓴 내용은 지우지 않아요.
       setText((cur) => (cur === sentRaw ? "" : cur));
-      toast.show({
-        tone: "success",
-        message: "질문을 보냈어요. 원장님이 답하면 여기에 보여요.",
-      });
+      toast.show({ tone: "success", message: "보냈어요." });
     } catch (err) {
       toast.show({
         tone: "danger",
@@ -60,26 +44,21 @@ export function QuestionForm({
   }
 
   return (
-    <Card size="lg" title="질문하기">
+    <Card size="lg">
       <form onSubmit={(e) => void onSubmit(e)} className="flex flex-col gap-4">
-        <Select
-          size="lg"
-          label="무엇에 대한 질문인가요?"
-          options={options}
-          value={link}
-          onChange={(e) => setChosen(e.target.value)}
-        />
         <Input
           multiline
+          className="min-h-40"
           size="lg"
-          label="질문 내용"
+          aria-label="질문 내용"
+          placeholder={QUESTION_GUIDE}
+          maxLength={QUESTION_BODY_MAX}
           value={text}
           onChange={(e) => setText(e.target.value)}
           error={error}
-          hint={`${text.length}/${QUESTION_BODY_MAX}`}
         />
         <Button type="submit" size="lg" block disabled={ask.isPending}>
-          질문 보내기
+          보내기
         </Button>
       </form>
     </Card>

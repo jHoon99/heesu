@@ -21,7 +21,6 @@ vi.mock("@/core/supabase/client", () => {
 import {
   askQuestion,
   listMyQuestions,
-  listRecentSessions,
   answerQuestion,
   countUnansweredQuestions,
   listAdminQuestions,
@@ -159,18 +158,5 @@ describe("listMyQuestions", () => {
     });
     expect(r[0]?.answers).toHaveLength(1);
     expect(r[0]).not.toHaveProperty("studentName");
-  });
-});
-
-describe("listRecentSessions", () => {
-  it("maps sessions up to today", async () => {
-    h.result = {
-      error: null,
-      data: [{ id: "s1", date: "2026-11-04", classes: { name: "A반" } }],
-    };
-    await expect(listRecentSessions("2026-11-04")).resolves.toEqual([
-      { id: "s1", date: "2026-11-04", className: "A반" },
-    ]);
-    expect(h.calls).toContainEqual(["lte", "date", "2026-11-04"]);
   });
 });

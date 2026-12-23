@@ -1,82 +1,164 @@
 import { describe, expect, it } from "vitest";
 import {
-  defaultPassScore,
-  formatScore,
-  isBelowPass,
-  testSchema,
+  average,
+  batchHeadSchema,
+  batchPath,
+  groupBatches,
+  MEMO_ONLY_MESSAGE,
+  NO_SCORE_MESSAGE,
+  parseBatchHead,
+  parseScore,
+  planSave,
+  SCORE_MESSAGE,
+  type BatchRow,
+  type ClassTestRow,
 } from "./testRecords";
 
-const valid = {
-  takenOn: "2026-11-05",
+const row = (over: Partial<ClassTestRow>): ClassTestRow => ({
+  id: "r",
+  studentId: "a",
+  takenOn: "2026-12-21",
   kind: "word",
-  title: " Day 12 ",
-  score: "18",
-  maxScore: "20",
-  passScore: "",
-  memo: "",
-} as const;
+  title: "Day 12",
+  score: 80,
+  memo: null,
+  ...over,
+});
 
-describe("testSchema", () => {
-  it("parses numbers, trims the title and nulls a blank memo", () => {
-    expect(testSchema.parse(valid)).toEqual({
-      takenOn: "2026-11-05",
-      kind: "word",
-      title: "Day 12",
-      score: 18,
-      maxScore: 20,
-      passScore: null,
-      memo: null,
-    });
+describe("average", () => {
+  it("skips blank scores and rounds to one decimal", () => {
+    expect(average([80, null, 85, 90])).toBe(85);
+    expect(average([70, 75, 76])).toBe(73.7);
+    expect(average([null])).toBeNull();
+    expect(average([])).toBeNull();
+    expect(average([0])).toBe(0);
   });
-  it("rejects a score above the max on the score field", () => {
-    const r = testSchema.safeParse({ ...valid, score: "21" });
-    expect(r.success).toBe(false);
-    expect(r.error?.issues[0]).toMatchObject({
-      path: ["score"],
-      message: "점수가 만점보다 클 수 없어요. 숫자를 확인해 주세요.",
-    });
+});
+
+describe("groupBatches", () => {
+  it("groups by date, kind and title, newest first, with count and average", () => {
+    expect(
+      groupBatches([
+        row({ id: "1", score: 80 }),
+        row({ id: "2", studentId: "b", score: 90 }),
+        row({ id: "3", kind: "mock", title: "Day 12", score: 50 }),
+        row({ id: "4", takenOn: "2026-12-23", title: "Day 13", score: 100 }),
+      ]),
+    ).toEqual([
+      {
+        takenOn: "2026-12-23",
+        kind: "word",
+        title: "Day 13",
+        count: 1,
+        average: 100,
+      },
+      {
+        takenOn: "2026-12-21",
+        kind: "word",
+        title: "Day 12",
+        count: 2,
+        average: 85,
+      },
+      {
+        takenOn: "2026-12-21",
+        kind: "mock",
+        title: "Day 12",
+        count: 1,
+        average: 50,
+      },
+    ]);
   });
-  it.each([
-    ["score", "", "점수를 0~1000 사이 숫자로 입력해 주세요."],
-    ["score", "-1", "점수를 0~1000 사이 숫자로 입력해 주세요."],
-    ["maxScore", "0", "만점을 1~1000 사이 숫자로 입력해 주세요."],
-    ["title", " ", "제목을 1~40자로 입력해 주세요. 예: Day 12"],
-    ["takenOn", "", "날짜를 골라 주세요."],
-  ])("rejects %s=%j", (field, value, message) => {
-    const r = testSchema.safeParse({ ...valid, [field]: value });
-    expect(r.success).toBe(false);
-    expect(r.error?.issues.map((i) => i.message)).toContain(message);
+});
+
+describe("batch address", () => {
+  it("round-trips a head through the query string", () => {
+    const head = {
+      takenOn: "2026-12-21",
+      kind: "mock",
+      title: "12월 모의 & 듣기",
+    } as const;
+    const path = batchPath("c1", head);
+    const q = new URLSearchParams(path.split("?")[1]);
+    expect(q.get("class")).toBe("c1");
+    expect(parseBatchHead(q)).toEqual(head);
+    expect(batchPath("c1")).toBe("/admin/tests/edit?class=c1");
   });
-  it("rejects control characters in the title", () => {
-    expect(testSchema.safeParse({ ...valid, title: "a\tb" }).success).toBe(
+  it("treats a missing or broken head as a new test", () => {
+    expect(parseBatchHead(new URLSearchParams("class=c1"))).toBeNull();
+    expect(
+      parseBatchHead(new URLSearchParams("date=2026-12-21&kind=quiz&title=x")),
+    ).toBeNull();
+    expect(
+      parseBatchHead(new URLSearchParams("date=12/21&kind=word&title=x")),
+    ).toBeNull();
+  });
+});
+
+describe("parseScore / batchHeadSchema", () => {
+  it("accepts 0 to 100 integers and blank", () => {
+    expect(parseScore("")).toBeNull();
+    expect(parseScore(" 85 ")).toBe(85);
+    expect(parseScore("0")).toBe(0);
+    expect(parseScore("100")).toBe(100);
+    for (const bad of ["101", "-1", "8.5", "a", "1000"])
+      expect(parseScore(bad)).toBe("invalid");
+  });
+  it("needs a date, a kind and a 1-40 character title", () => {
+    const ok = { takenOn: "2026-12-21", kind: "reading", title: " Day 1 " };
+    expect(batchHeadSchema.parse(ok).title).toBe("Day 1");
+    expect(
+      batchHeadSchema.safeParse({ ...ok, title: " " }).error?.issues[0]
+        ?.message,
+    ).toBe("테스트명을 1~40자로 입력해 주세요.");
+    expect(batchHeadSchema.safeParse({ ...ok, kind: "quiz" }).success).toBe(
+      false,
+    );
+    expect(batchHeadSchema.safeParse({ ...ok, takenOn: "" }).success).toBe(
       false,
     );
   });
 });
 
-describe("formatScore", () => {
-  it("shows the percent rounded", () => {
-    expect(formatScore(18, 20)).toBe("18/20 (90%)");
-    expect(formatScore(2, 3)).toBe("2/3 (67%)");
-  });
-});
+describe("planSave", () => {
+  const rows: BatchRow[] = [
+    { studentId: "a", name: "가", id: "ra", score: 80, memo: null },
+    { studentId: "b", name: "나", id: "rb", score: 70, memo: null },
+    { studentId: "c", name: "다", id: null, score: null, memo: null },
+  ];
 
-describe("pass score", () => {
-  it("defaults to 80% rounded up", () => {
-    expect(defaultPassScore(20)).toBe(16);
-    expect(defaultPassScore(25)).toBe(20);
-    expect(defaultPassScore(7)).toBe(6);
-  });
-  it("rejects a pass score above the max", () => {
-    const r = testSchema.safeParse({ ...valid, passScore: "21" });
-    expect(r.error?.issues[0]).toMatchObject({
-      path: ["passScore"],
-      message: "통과 기준이 만점보다 클 수 없어요. 숫자를 확인해 주세요.",
+  it("saves rows with a score and removes saved rows whose score was cleared", () => {
+    expect(
+      planSave(rows, {
+        a: { score: "95", memo: " 잘함 " },
+        b: { score: "", memo: "" },
+        c: { score: "", memo: "" },
+      }),
+    ).toEqual({
+      ok: true,
+      save: [{ id: "ra", studentId: "a", score: 95, memo: "잘함" }],
+      removeIds: ["rb"],
     });
   });
-  it("is below only when a pass score exists", () => {
-    expect(isBelowPass({ score: 15, passScore: 16 })).toBe(true);
-    expect(isBelowPass({ score: 16, passScore: 16 })).toBe(false);
-    expect(isBelowPass({ score: 0, passScore: null })).toBe(false);
+
+  it("points at the student whose score is wrong or who has only a memo", () => {
+    expect(
+      planSave(rows, {
+        a: { score: "120", memo: "" },
+        b: { score: "", memo: "결석" },
+        c: { score: "50", memo: "" },
+      }),
+    ).toEqual({
+      ok: false,
+      errors: { a: SCORE_MESSAGE, b: MEMO_ONLY_MESSAGE },
+      message: SCORE_MESSAGE,
+    });
+  });
+
+  it("asks for at least one score", () => {
+    expect(planSave(rows, {})).toEqual({
+      ok: false,
+      errors: {},
+      message: NO_SCORE_MESSAGE,
+    });
   });
 });

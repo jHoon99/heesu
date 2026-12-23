@@ -1,8 +1,15 @@
-import { render, screen, within } from "@testing-library/react";
+import { render, screen } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { useMyVideos } from "../state/useMyVideos";
 import { StudentVideoListScreen } from "./StudentVideoListScreen";
 
+let search = new URLSearchParams();
+const replace = vi.fn();
+vi.mock("next/navigation", () => ({
+  useRouter: () => ({ replace }),
+  useSearchParams: () => search,
+}));
 vi.mock("@/features/auth", () => ({
   useMyStudent: () => ({ data: { id: "st1" } }),
 }));
@@ -34,6 +41,8 @@ function setData(data: unknown) {
 describe("StudentVideoListScreen", () => {
   beforeEach(() => {
     videos.mockReset();
+    replace.mockReset();
+    search = new URLSearchParams();
   });
 
   it("links rows to the player and shows progress", () => {
@@ -50,36 +59,38 @@ describe("StudentVideoListScreen", () => {
     expect(screen.getByText("50% 봤어요")).toBeInTheDocument();
   });
 
-  it("shows both empty messages", () => {
+  it("has two tabs, 본수업 first, and switches through the address", async () => {
     setData([]);
     render(<StudentVideoListScreen />);
-    expect(
-      screen.getByText(
-        "아직 올라온 수업 영상이 없어요. 원장님이 올리면 여기에 보여요.",
-      ),
-    ).toBeInTheDocument();
-    expect(
-      screen.getByText(
-        "아직 내 학교 내신 영상이 없어요. 올라오면 여기에 모여요.",
-      ),
-    ).toBeInTheDocument();
+    expect(screen.getAllByRole("tab").map((t) => t.textContent)).toEqual([
+      "본수업",
+      "내신",
+    ]);
+    expect(screen.getByRole("tab", { name: "본수업" })).toHaveAttribute(
+      "aria-selected",
+      "true",
+    );
+    expect(screen.getByText("영상 없음")).toBeInTheDocument();
+    await userEvent.click(screen.getByRole("tab", { name: "내신" }));
+    expect(replace).toHaveBeenCalledWith("/s/videos?tab=school", {
+      scroll: false,
+    });
   });
 
-  it("puts school-tagged videos in 내신 강의실", () => {
+  it("shows class videos in 본수업 and school-tagged ones in 내신", () => {
     setData([
       v({ id: "v1", title: "1단원" }),
       v({ id: "v2", title: "양현고 기출", school: "양현고" }),
     ]);
+    const { unmount } = render(<StudentVideoListScreen />);
+    expect(screen.getByRole("link", { name: /1단원/ })).toBeInTheDocument();
+    expect(screen.queryByText(/양현고 기출/)).toBeNull();
+    unmount();
+    search = new URLSearchParams("tab=school");
     render(<StudentVideoListScreen />);
-    const school = screen.getByRole("region", { name: "내신 강의실" });
     expect(
-      within(school).getByRole("link", { name: /양현고 기출/ }),
+      screen.getByRole("link", { name: /양현고 기출/ }),
     ).toBeInTheDocument();
-    expect(within(school).getByText(/양현고 내신 ·/)).toBeInTheDocument();
-    const lessons = screen.getByRole("region", { name: "수업 영상" });
-    expect(
-      within(lessons).getByRole("link", { name: /1단원/ }),
-    ).toBeInTheDocument();
-    expect(within(lessons).queryByText(/양현고 기출/)).toBeNull();
+    expect(screen.queryByRole("link", { name: /1단원/ })).toBeNull();
   });
 });

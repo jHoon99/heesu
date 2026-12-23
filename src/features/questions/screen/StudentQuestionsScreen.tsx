@@ -1,6 +1,5 @@
 "use client";
 
-import { useSearchParams } from "next/navigation";
 import { Button, Card } from "@/design-system";
 import { classifyError } from "@/core/supabase/error";
 import { useMyStudent } from "@/features/auth";
@@ -10,7 +9,6 @@ import { useMyQuestions } from "../state/useQuestions";
 import { useQuestionsRealtime } from "../state/useQuestionsRealtime";
 
 export function StudentQuestionsScreen() {
-  const params = useSearchParams();
   const student = useMyStudent();
   const studentId = student.data?.id ?? null;
   const questions = useMyQuestions(studentId);
@@ -21,15 +19,7 @@ export function StudentQuestionsScreen() {
   return (
     <div className="flex min-w-0 flex-col gap-4">
       <h1 className="text-h1 text-text">질문</h1>
-      {studentId ? (
-        <QuestionForm
-          studentId={studentId}
-          initialLink={{
-            video: params.get("video"),
-            session: params.get("session"),
-          }}
-        />
-      ) : null}
+      {studentId ? <QuestionForm studentId={studentId} /> : null}
       <h2 className="text-h3 text-text">내 질문</h2>
       {questions.isError && items === undefined ? (
         <Card>
@@ -50,9 +40,7 @@ export function StudentQuestionsScreen() {
         <p className="text-body text-text-muted">불러오는 중이에요.</p>
       ) : items.length === 0 ? (
         <Card>
-          <p className="text-body text-text-muted">
-            아직 한 질문이 없어요. 궁금한 게 생기면 위에서 물어봐요.
-          </p>
+          <p className="text-body text-text-muted">질문 없음</p>
         </Card>
       ) : (
         <ul className="flex flex-col gap-3">

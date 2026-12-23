@@ -1,92 +1,173 @@
 import { z } from "zod";
 import { CONTROL_CHAR_MESSAGE, hasControlChars } from "@/core/text";
 
-export const TEST_KINDS = ["word", "grammar"] as const;
+export const TEST_KINDS = ["word", "grammar", "reading", "mock"] as const;
 export type TestKind = (typeof TEST_KINDS)[number];
 export const TEST_KIND_LABELS: Record<TestKind, string> = {
   word: "단어",
   grammar: "문법",
+  reading: "독해",
+  mock: "모의고사",
 };
 
+export function parseKind(raw: string | null | undefined): TestKind | null {
+  return TEST_KINDS.find((k) => k === raw) ?? null;
+}
+
+/** 점수는 100점 기준이에요. */
 export type TestResult = {
   id: string;
   takenOn: string;
   kind: TestKind;
   title: string;
   score: number;
-  maxScore: number;
-  passScore: number | null;
   memo: string | null;
 };
 
-const DATE_MESSAGE = "날짜를 골라 주세요.";
-const TITLE_MESSAGE = "제목을 1~40자로 입력해 주세요. 예: Day 12";
-const SCORE_MESSAGE = "점수를 0~1000 사이 숫자로 입력해 주세요.";
-const MAX_MESSAGE = "만점을 1~1000 사이 숫자로 입력해 주세요.";
-const OVER_MESSAGE = "점수가 만점보다 클 수 없어요. 숫자를 확인해 주세요.";
-const MEMO_MESSAGE = "메모는 200자까지 쓸 수 있어요.";
-const PASS_MESSAGE = "통과 기준을 0~1000 사이 숫자로 입력하거나 비워 주세요.";
-const PASS_OVER_MESSAGE =
-  "통과 기준이 만점보다 클 수 없어요. 숫자를 확인해 주세요.";
+/** 반에서 본 테스트 한 줄(학생 한 명). */
+export type ClassTestRow = TestResult & { studentId: string };
 
-/** 통과 기준 기본값: 만점의 80%(올림). 원장이 바꿀 수 있어요. */
-export const DEFAULT_PASS_RATE = 0.8;
-export function defaultPassScore(maxScore: number): number {
-  return Math.ceil(maxScore * DEFAULT_PASS_RATE);
+/** 같은 반·날짜·종류·테스트명 묶음. */
+export type BatchHead = { takenOn: string; kind: TestKind; title: string };
+export type Batch = BatchHead & { count: number; average: number | null };
+
+/** 반 학생 한 줄. id가 있으면 이미 저장된 점수예요. */
+export type BatchRow = {
+  studentId: string;
+  name: string;
+  id: string | null;
+  score: number | null;
+  memo: string | null;
+};
+
+/** 빈 점수는 빼고 낸 평균(소수 한 자리). 점수가 없으면 null. */
+export function average(scores: readonly (number | null)[]): number | null {
+  const filled = scores.filter((s): s is number => s !== null);
+  if (filled.length === 0) return null;
+  return (
+    Math.round((filled.reduce((a, b) => a + b, 0) / filled.length) * 10) / 10
+  );
 }
 
-function intField(min: number, message: string) {
-  return z
+export const sameBatch = (a: BatchHead, b: BatchHead) =>
+  a.takenOn === b.takenOn && a.kind === b.kind && a.title === b.title;
+
+/** 최신 날짜 먼저. 같은 날은 넣은 순서 그대로. */
+export function groupBatches(rows: readonly ClassTestRow[]): Batch[] {
+  const groups: { head: BatchHead; scores: number[] }[] = [];
+  for (const r of rows) {
+    const found = groups.find((g) => sameBatch(g.head, r));
+    if (found) found.scores.push(r.score);
+    else
+      groups.push({
+        head: { takenOn: r.takenOn, kind: r.kind, title: r.title },
+        scores: [r.score],
+      });
+  }
+  return groups
+    .map((g) => ({
+      ...g.head,
+      count: g.scores.length,
+      average: average(g.scores),
+    }))
+    .sort((a, b) => b.takenOn.localeCompare(a.takenOn));
+}
+
+export function batchPath(classId: string, head?: BatchHead): string {
+  const q = new URLSearchParams({ class: classId });
+  if (head) {
+    q.set("date", head.takenOn);
+    q.set("kind", head.kind);
+    q.set("title", head.title);
+  }
+  return `/admin/tests/edit?${q.toString()}`;
+}
+
+const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
+
+/** 주소에서 묶음을 읽어요. 하나라도 빠지거나 틀리면 새 테스트로 봐요. */
+export function parseBatchHead(q: URLSearchParams): BatchHead | null {
+  const takenOn = q.get("date") ?? "";
+  const kind = parseKind(q.get("kind"));
+  const title = q.get("title") ?? "";
+  if (!DATE_RE.test(takenOn) || kind === null || title.trim() === "")
+    return null;
+  return { takenOn, kind, title };
+}
+
+export const SCORE_MESSAGE = "점수는 0~100 사이 숫자로 입력해 주세요.";
+export const MEMO_MESSAGE = "메모는 200자까지 쓸 수 있어요.";
+export const NO_SCORE_MESSAGE = "점수를 한 명 이상 입력해 주세요.";
+export const MEMO_ONLY_MESSAGE = "메모만 있는 줄에 점수를 입력해 주세요.";
+export const DUPLICATE_MESSAGE =
+  "같은 날짜·종류·테스트명이 이미 있어요. 목록에서 골라 고쳐 주세요.";
+
+/** "" → null, "85" → 85, 그 밖은 "invalid". */
+export function parseScore(raw: string): number | null | "invalid" {
+  const v = raw.trim();
+  if (v === "") return null;
+  if (!/^\d{1,3}$/.test(v)) return "invalid";
+  const n = Number(v);
+  return n <= 100 ? n : "invalid";
+}
+
+export const batchHeadSchema = z.object({
+  takenOn: z.string().regex(DATE_RE, "날짜를 골라 주세요."),
+  kind: z.enum(TEST_KINDS, { error: "종류를 골라 주세요." }),
+  title: z
     .string()
     .trim()
-    .refine((v) => /^\d{1,4}$/.test(v), message)
-    .transform(Number)
-    .refine((n) => n >= min && n <= 1000, message);
-}
+    .refine((v) => {
+      const n = [...v].length;
+      return n >= 1 && n <= 40;
+    }, "테스트명을 1~40자로 입력해 주세요.")
+    .refine((v) => !hasControlChars(v), CONTROL_CHAR_MESSAGE),
+});
 
-export const testSchema = z
-  .object({
-    takenOn: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, DATE_MESSAGE),
-    kind: z.enum(TEST_KINDS, { error: "종류를 골라 주세요." }),
-    title: z
-      .string()
-      .trim()
-      .refine((v) => {
-        const n = [...v].length;
-        return n >= 1 && n <= 40;
-      }, TITLE_MESSAGE)
-      .refine((v) => !hasControlChars(v), CONTROL_CHAR_MESSAGE),
-    score: intField(0, SCORE_MESSAGE),
-    maxScore: intField(1, MAX_MESSAGE),
-    passScore: z
-      .string()
-      .trim()
-      .refine((v) => v === "" || /^\d{1,4}$/.test(v), PASS_MESSAGE)
-      .transform((v) => (v === "" ? null : Number(v)))
-      .refine((n) => n === null || n <= 1000, PASS_MESSAGE),
-    memo: z
-      .string()
-      .trim()
-      .refine((v) => [...v].length <= 200, MEMO_MESSAGE)
-      .refine((v) => !hasControlChars(v), CONTROL_CHAR_MESSAGE)
-      .transform((v) => (v === "" ? null : v)),
-  })
-  .refine((v) => v.score <= v.maxScore, {
-    message: OVER_MESSAGE,
-    path: ["score"],
-  })
-  .refine((v) => v.passScore === null || v.passScore <= v.maxScore, {
-    message: PASS_OVER_MESSAGE,
-    path: ["passScore"],
-  });
-export type TestInput = z.input<typeof testSchema>;
-export type TestOutput = z.output<typeof testSchema>;
+export type RowDraft = { score: string; memo: string };
+export type RowToSave = {
+  id: string | null;
+  studentId: string;
+  score: number;
+  memo: string | null;
+};
 
-export function isBelowPass(r: { score: number; passScore: number | null }) {
-  return r.passScore !== null && r.score < r.passScore;
-}
-
-/** 18/20 → "18/20 (90%)" */
-export function formatScore(score: number, maxScore: number): string {
-  return `${score}/${maxScore} (${Math.round((score / maxScore) * 100)}%)`;
+/**
+ * 입력한 줄을 저장할 줄과 지울 줄로 나눠요.
+ * 점수가 있는 줄은 저장, 점수를 비운 저장된 줄은 삭제. 틀린 칸이 있으면 학생별 오류를 돌려줘요.
+ */
+export function planSave(
+  rows: readonly BatchRow[],
+  drafts: Readonly<Record<string, RowDraft>>,
+):
+  | { ok: true; save: RowToSave[]; removeIds: string[] }
+  | { ok: false; errors: Record<string, string>; message: string } {
+  const errors: Record<string, string> = {};
+  const save: RowToSave[] = [];
+  const removeIds: string[] = [];
+  for (const row of rows) {
+    const draft = drafts[row.studentId] ?? { score: "", memo: "" };
+    const score = parseScore(draft.score);
+    const memo = draft.memo.trim();
+    if (score === "invalid") errors[row.studentId] = SCORE_MESSAGE;
+    else if ([...memo].length > 200) errors[row.studentId] = MEMO_MESSAGE;
+    else if (hasControlChars(memo))
+      errors[row.studentId] = CONTROL_CHAR_MESSAGE;
+    else if (score === null && memo !== "")
+      errors[row.studentId] = MEMO_ONLY_MESSAGE;
+    else if (score === null) {
+      if (row.id) removeIds.push(row.id);
+    } else
+      save.push({
+        id: row.id,
+        studentId: row.studentId,
+        score,
+        memo: memo === "" ? null : memo,
+      });
+  }
+  const first = Object.values(errors)[0];
+  if (first) return { ok: false, errors, message: first };
+  if (save.length === 0)
+    return { ok: false, errors: {}, message: NO_SCORE_MESSAGE };
+  return { ok: true, save, removeIds };
 }

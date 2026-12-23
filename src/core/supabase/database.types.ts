@@ -103,44 +103,6 @@ isOneToOne: false
                   Relationships: [
                     
                   ]
-                },"clinic_items": {
-                  Row: {
-                    "created_at": string,"done_at": string | null,"id": string,"kind": Database["public"]['Enums']["clinic_kind"],"memo": string | null,"session_id": string | null,"status": Database["public"]['Enums']["clinic_status"],"student_id": string,"test_result_id": string | null,"updated_at": string
-                  }
-                  ComputedFields: never
-                  Insert: {
-                    "created_at"?: string,"done_at"?: string | null,"id"?: string,"kind": Database["public"]['Enums']["clinic_kind"],"memo"?: string | null,"session_id"?: string | null,"status"?: Database["public"]['Enums']["clinic_status"],"student_id": string,"test_result_id"?: string | null,"updated_at"?: string
-                  }
-                  Update: {
-                    "created_at"?: string,"done_at"?: string | null,"id"?: string,"kind"?: Database["public"]['Enums']["clinic_kind"],"memo"?: string | null,"session_id"?: string | null,"status"?: Database["public"]['Enums']["clinic_status"],"student_id"?: string,"test_result_id"?: string | null,"updated_at"?: string
-                  }
-                  Relationships: [
-                    {
-      foreignKeyName: "clinic_items_session_id_fkey"
-      columns: ["session_id"]
-isOneToOne: false
-      referencedRelation: "sessions"
-      referencedColumns: ["id"]
-    },{
-      foreignKeyName: "clinic_items_student_id_fkey"
-      columns: ["student_id"]
-isOneToOne: false
-      referencedRelation: "student_point_totals"
-      referencedColumns: ["student_id"]
-    },{
-      foreignKeyName: "clinic_items_student_id_fkey"
-      columns: ["student_id"]
-isOneToOne: false
-      referencedRelation: "students"
-      referencedColumns: ["id"]
-    },{
-      foreignKeyName: "clinic_items_test_result_id_fkey"
-      columns: ["test_result_id"]
-isOneToOne: false
-      referencedRelation: "test_results"
-      referencedColumns: ["id"]
-    }
-                  ]
                 },"consents": {
                   Row: {
                     "consented_at": string,"created_at": string,"guardian_name": string,"id": string,"method": Database["public"]['Enums']["consent_method"],"student_id": string,"version": string
@@ -535,17 +497,23 @@ isOneToOne: true
                   ]
                 },"test_results": {
                   Row: {
-                    "created_at": string,"id": string,"kind": Database["public"]['Enums']["test_kind"],"max_score": number,"memo": string | null,"pass_score": number | null,"score": number,"student_id": string,"taken_on": string,"title": string
+                    "class_id": string | null,"created_at": string,"id": string,"kind": Database["public"]['Enums']["test_kind"],"memo": string | null,"score": number,"student_id": string,"taken_on": string,"title": string
                   }
                   ComputedFields: never
                   Insert: {
-                    "created_at"?: string,"id"?: string,"kind": Database["public"]['Enums']["test_kind"],"max_score": number,"memo"?: string | null,"pass_score"?: number | null,"score": number,"student_id": string,"taken_on": string,"title": string
+                    "class_id"?: string | null,"created_at"?: string,"id"?: string,"kind": Database["public"]['Enums']["test_kind"],"memo"?: string | null,"score": number,"student_id": string,"taken_on": string,"title": string
                   }
                   Update: {
-                    "created_at"?: string,"id"?: string,"kind"?: Database["public"]['Enums']["test_kind"],"max_score"?: number,"memo"?: string | null,"pass_score"?: number | null,"score"?: number,"student_id"?: string,"taken_on"?: string,"title"?: string
+                    "class_id"?: string | null,"created_at"?: string,"id"?: string,"kind"?: Database["public"]['Enums']["test_kind"],"memo"?: string | null,"score"?: number,"student_id"?: string,"taken_on"?: string,"title"?: string
                   }
                   Relationships: [
                     {
+      foreignKeyName: "test_results_class_id_fkey"
+      columns: ["class_id"]
+isOneToOne: false
+      referencedRelation: "classes"
+      referencedColumns: ["id"]
+    },{
       foreignKeyName: "test_results_student_id_fkey"
       columns: ["student_id"]
 isOneToOne: false
@@ -640,38 +608,6 @@ isOneToOne: false
       referencedColumns: ["id"]
     }
                   ]
-                },"clinic_board": {
-                  Row: {
-                    "created_at": string | null,"done_at": string | null,"grade": Database["public"]['Enums']["school_grade"] | null,"id": string | null,"kind": Database["public"]['Enums']["clinic_kind"] | null,"memo": string | null,"session_date": string | null,"session_id": string | null,"status": Database["public"]['Enums']["clinic_status"] | null,"student_id": string | null,"student_name": string | null,"test_date": string | null,"test_result_id": string | null
-                  }
-                  ComputedFields: never
-                  Relationships: [
-                    {
-      foreignKeyName: "clinic_items_session_id_fkey"
-      columns: ["session_id"]
-isOneToOne: false
-      referencedRelation: "sessions"
-      referencedColumns: ["id"]
-    },{
-      foreignKeyName: "clinic_items_student_id_fkey"
-      columns: ["student_id"]
-isOneToOne: false
-      referencedRelation: "student_point_totals"
-      referencedColumns: ["student_id"]
-    },{
-      foreignKeyName: "clinic_items_student_id_fkey"
-      columns: ["student_id"]
-isOneToOne: false
-      referencedRelation: "students"
-      referencedColumns: ["id"]
-    },{
-      foreignKeyName: "clinic_items_test_result_id_fkey"
-      columns: ["test_result_id"]
-isOneToOne: false
-      referencedRelation: "test_results"
-      referencedColumns: ["id"]
-    }
-                  ]
                 },"student_point_totals": {
                   Row: {
                     "grade": Database["public"]['Enums']["school_grade"] | null,"name": string | null,"status": Database["public"]['Enums']["student_status"] | null,"student_id": string | null,"total": number | null
@@ -714,7 +650,7 @@ isOneToOne: false
                            }
           }
           Enums: {
-            "attendance_status": "none"|"present"|"late"|"absent"|"makeup","class_level": "middle"|"high","clinic_kind": "word_retest"|"concept_review","clinic_status": "open"|"done","consent_method": "written"|"phone"|"kakao","consultation_status": "new"|"contacted"|"enrolled"|"on_hold","counsel_method": "in_person"|"phone"|"kakao","counsel_party": "guardian"|"student","grade_letter": "A"|"B"|"C"|"F","grade_phrase_kind": "homework"|"attitude","homework_mark": "o"|"tri"|"x","homework_status": "none"|"done"|"missing","school_grade": "중1"|"중2"|"중3"|"고1"|"고2"|"고3","student_status": "active"|"paused"|"left","test_kind": "word"|"grammar","word_result": "pass"|"fail"
+            "attendance_status": "none"|"present"|"late"|"absent"|"makeup","class_level": "middle"|"high","consent_method": "written"|"phone"|"kakao","consultation_status": "new"|"contacted"|"enrolled"|"on_hold","counsel_method": "in_person"|"phone"|"kakao","counsel_party": "guardian"|"student","grade_letter": "A"|"B"|"C"|"F","grade_phrase_kind": "homework"|"attitude","homework_mark": "o"|"tri"|"x","homework_status": "none"|"done"|"missing","school_grade": "중1"|"중2"|"중3"|"고1"|"고2"|"고3","student_status": "active"|"paused"|"left","test_kind": "word"|"grammar"|"reading"|"mock","word_result": "pass"|"fail"
           }
           CompositeTypes: {
             [_ in never]: never
@@ -830,7 +766,7 @@ export type CompositeTypes<
 export const Constants = {
   "public": {
           Enums: {
-            "attendance_status": ["none", "present", "late", "absent", "makeup"],"class_level": ["middle", "high"],"clinic_kind": ["word_retest", "concept_review"],"clinic_status": ["open", "done"],"consent_method": ["written", "phone", "kakao"],"consultation_status": ["new", "contacted", "enrolled", "on_hold"],"counsel_method": ["in_person", "phone", "kakao"],"counsel_party": ["guardian", "student"],"grade_letter": ["A", "B", "C", "F"],"grade_phrase_kind": ["homework", "attitude"],"homework_mark": ["o", "tri", "x"],"homework_status": ["none", "done", "missing"],"school_grade": ["중1", "중2", "중3", "고1", "고2", "고3"],"student_status": ["active", "paused", "left"],"test_kind": ["word", "grammar"],"word_result": ["pass", "fail"]
+            "attendance_status": ["none", "present", "late", "absent", "makeup"],"class_level": ["middle", "high"],"consent_method": ["written", "phone", "kakao"],"consultation_status": ["new", "contacted", "enrolled", "on_hold"],"counsel_method": ["in_person", "phone", "kakao"],"counsel_party": ["guardian", "student"],"grade_letter": ["A", "B", "C", "F"],"grade_phrase_kind": ["homework", "attitude"],"homework_mark": ["o", "tri", "x"],"homework_status": ["none", "done", "missing"],"school_grade": ["중1", "중2", "중3", "고1", "고2", "고3"],"student_status": ["active", "paused", "left"],"test_kind": ["word", "grammar", "reading", "mock"],"word_result": ["pass", "fail"]
           }
         }
 } as const

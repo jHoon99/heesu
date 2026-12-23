@@ -8,9 +8,7 @@ import {
   listAdminQuestions,
   askQuestion,
   listMyQuestions,
-  listRecentSessions,
 } from "../data/questions";
-import { toLocalDateKey } from "@/features/sessions";
 import { questionKeys } from "./keys";
 
 export function useAdminQuestions() {
@@ -57,15 +55,6 @@ export function useMyQuestions(studentId: string | null) {
     queryFn: listMyQuestions,
     enabled: studentId !== null,
     refetchOnMount: "always",
-  });
-}
-
-export function useRecentSessions(studentId: string | null) {
-  const today = toLocalDateKey(new Date());
-  return useQuery({
-    queryKey: [...questionKeys.linkOptions(studentId ?? ""), today] as const,
-    queryFn: () => listRecentSessions(today),
-    enabled: studentId !== null,
   });
 }
 

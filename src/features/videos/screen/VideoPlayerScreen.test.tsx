@@ -63,7 +63,7 @@ describe("VideoPlayerScreen", () => {
     expect(el).toHaveAttribute("playsinline");
     expect(screen.getByRole("link", { name: "질문하기" })).toHaveAttribute(
       "href",
-      "/s/questions?video=v1",
+      "/s/questions",
     );
   });
 

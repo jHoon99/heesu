@@ -19,4 +19,3 @@ export {
   LandingEditModal,
   type LandingSection,
 } from "./components/admin/LandingEditModal";
-export { PointsGoalSettings } from "./components/admin/PointsGoalSettings";

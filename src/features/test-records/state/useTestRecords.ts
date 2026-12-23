@@ -1,14 +1,19 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
-  addTestResult,
-  deleteTestResult,
+  deleteTestResults,
+  getBatch,
+  listClassTests,
   listTestResults,
+  saveBatch,
 } from "../data/testRecords";
-import type { TestOutput } from "../model/testRecords";
+import type { BatchHead } from "../model/testRecords";
 
 export const testKeys = {
   all: ["tests"] as const,
   student: (id: string) => ["tests", "student", id] as const,
+  class: (id: string) => ["tests", "class", id] as const,
+  batch: (classId: string, head: BatchHead | null) =>
+    ["tests", "batch", classId, head] as const,
 };
 
 export function useTestResults(studentId: string) {
@@ -18,33 +23,37 @@ export function useTestResults(studentId: string) {
   });
 }
 
-export function useAddTestResult() {
-  const client = useQueryClient();
-  return useMutation({
-    mutationFn: (vars: { studentId: string; input: TestOutput }) =>
-      addTestResult(vars.studentId, vars.input),
-    // 기준 미달이면 DB가 클리닉에 넣어요. 클리닉 키는 순환을 피해 글자로 적는다(clinicKeys.all).
-    onSuccess: (_d, vars) =>
-      Promise.all([
-        client.invalidateQueries({
-          queryKey: testKeys.student(vars.studentId),
-        }),
-        client.invalidateQueries({ queryKey: ["clinic"] }),
-      ]),
+export function useClassTests(classId: string | null) {
+  return useQuery({
+    queryKey: testKeys.class(classId ?? ""),
+    queryFn: () => listClassTests(classId ?? ""),
+    enabled: classId !== null,
   });
 }
 
-export function useDeleteTestResult() {
+/** 입력 화면은 열 때마다 새로 읽어요. 쓰는 중에 창을 오가도 입력이 바뀌지 않게 다시 읽지 않아요. */
+export function useBatch(classId: string | null, head: BatchHead | null) {
+  return useQuery({
+    queryKey: testKeys.batch(classId ?? "", head),
+    queryFn: () => getBatch(classId ?? "", head),
+    enabled: classId !== null,
+    refetchOnMount: "always",
+    refetchOnWindowFocus: false,
+  });
+}
+
+export function useSaveBatch() {
   const client = useQueryClient();
   return useMutation({
-    mutationFn: (vars: { id: string; studentId: string }) =>
-      deleteTestResult(vars.id),
-    onSettled: (_d, _e, vars) =>
-      Promise.all([
-        client.invalidateQueries({
-          queryKey: testKeys.student(vars.studentId),
-        }),
-        client.invalidateQueries({ queryKey: ["clinic"] }),
-      ]),
+    mutationFn: saveBatch,
+    onSettled: () => client.invalidateQueries({ queryKey: testKeys.all }),
+  });
+}
+
+export function useDeleteBatch() {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: deleteTestResults,
+    onSettled: () => client.invalidateQueries({ queryKey: testKeys.all }),
   });
 }
